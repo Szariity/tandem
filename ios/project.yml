@@ -1,0 +1,74 @@
+name: Tandem
+options:
+  bundleIdPrefix: com.tandem
+  deploymentTarget: "17.0"
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    exactVersion: "7.5.0"
+targets:
+  Tandem:
+    type: application
+    platform: iOS
+    sources:
+      - path: Tandem
+      - path: Shared
+    info:
+      path: Tandem/Support/Info.plist
+      properties:
+        CFBundleName: Tandem
+        CFBundleDisplayName: Tandem
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen_Generation: true
+        NSSupportsLiveActivities: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    entitlements:
+      path: Tandem/Tandem.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.tandem.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tandem.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.9"
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Manual
+    dependencies:
+      - package: GRDB
+        product: GRDB
+      - target: TandemWidgets
+        embed: true
+  TandemWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TandemWidgets
+      - path: Shared
+    info:
+      path: TandemWidgets/Info.plist
+      properties:
+        CFBundleName: TandemWidgets
+        CFBundleDisplayName: Tandem Widgets
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: TandemWidgets/TandemWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.tandem.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tandem.app.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.9"
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Manual
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+    dependencies:
+      - package: GRDB
+        product: GRDB
