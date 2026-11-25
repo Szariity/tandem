@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 actions: [
                     UNNotificationAction(identifier: Self.incrementAction, title: "Increment counter")
                 ],
+                intentIdentifiers: [],
                 options: []
             )
         ])
