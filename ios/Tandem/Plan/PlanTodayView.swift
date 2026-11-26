@@ -143,7 +143,7 @@ struct PlanTodayView: View {
                     ForEach(dayTasks) { trayRow($0) }
                 }
                 if !store.inbox.isEmpty {
-                    sectionLabel("Inbox — drag onto the timeline to schedule", TDC.text3)
+                    sectionLabel("To sort — drag onto the timeline to schedule", TDC.text3)
                     ForEach(store.inbox.prefix(8)) { trayRow($0) }
                 }
                 if overdue.isEmpty && dayTasks.isEmpty && store.inbox.isEmpty {

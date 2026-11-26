@@ -65,9 +65,9 @@ struct MoneyOverviewView: View {
 
     private func summaryStat(_ value: String, _ label: String, _ color: Color) -> some View {
         VStack(spacing: 3) {
-            NumText(text: value, size: 16, color: color)
+            NumText(text: value, size: sizeClass == .compact ? 14 : 16, color: color)
             Text(label).font(.system(size: 10)).foregroundStyle(TDC.text3)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity)
     }
@@ -170,9 +170,11 @@ struct MoneyOverviewView: View {
                 HStack(spacing: 10) {
                     TDIconBadge(systemName: cs.category.icon, color: TDC.key(cs.category.colorKey), size: 30)
                     Text(cs.category.name).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
-                    Spacer()
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
                     Text("\(TDMoney.zar(cs.amount)) · \(Int((cs.share * 100).rounded()))%")
                         .font(.system(size: 12.5)).foregroundStyle(TDC.text2)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .padding(.vertical, 6)
             }
@@ -189,9 +191,11 @@ struct MoneyOverviewView: View {
             ForEach(store.upcomingSoon.prefix(3)) { up in
                 HStack(spacing: 10) {
                     Text(up.name).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
-                    Spacer()
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
                     Text("\(up.date.shortLabel()) · \(TDMoney.zarCompactWhole(up.amountMinor))")
                         .font(.system(size: 12.5)).foregroundStyle(TDC.text2)
+                        .lineLimit(1).fixedSize()
                     Button("Mark paid") { store.markPaid(up) }
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(TDC.money)

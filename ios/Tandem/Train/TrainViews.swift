@@ -273,6 +273,7 @@ struct TrainPlayerView: View {
 
     private func exerciseView(_ ex: TrainStore.LiveExercise, s: TrainStore.LiveSession) -> some View {
         VStack(spacing: 14) {
+            // header stays fixed — on short screens the scrollable body must never push it off
             HStack {
                 Text("Exercise \(s.idx + 1) of \(s.exercises.count)")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text2)
@@ -281,52 +282,59 @@ struct TrainPlayerView: View {
                     .buttonStyle(.plain)
             }
 
-            VStack(spacing: 8) {
-                Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 44)).foregroundStyle(TDC.train)
-                Text(ex.exercise.name).font(.system(size: 22, weight: .bold)).foregroundStyle(TDC.text)
-                    .multilineTextAlignment(.center)
-                Text("\(ex.ladder.name) · Level \(ex.exercise.rung + 1) of \(store.rungs(of: ex.ladder.id).count)")
-                    .font(.system(size: 12)).foregroundStyle(TDC.text2)
-                Text(targetLine(ex)).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.train)
-                ForEach(ex.exercise.cues.prefix(3), id: \.self) { c in
-                    Text("· \(c)").font(.system(size: 11)).foregroundStyle(TDC.text3)
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 8) {
+                        Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 44)).foregroundStyle(TDC.train)
+                        Text(ex.exercise.name).font(.system(size: 22, weight: .bold)).foregroundStyle(TDC.text)
+                            .multilineTextAlignment(.center)
+                        Text("\(ex.ladder.name) · Level \(ex.exercise.rung + 1) of \(store.rungs(of: ex.ladder.id).count)")
+                            .font(.system(size: 12)).foregroundStyle(TDC.text2)
+                        Text(targetLine(ex)).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.train)
+                        ForEach(ex.exercise.cues.prefix(3), id: \.self) { c in
+                            Text("· \(c)").font(.system(size: 11)).foregroundStyle(TDC.text3)
+                        }
+                    }
+                    .tdCard()
+
+                    // set pills
+                    HStack(spacing: 8) {
+                        ForEach(0..<ex.setsPlanned, id: \.self) { i in
+                            Capsule()
+                                .fill(i < ex.actuals.count ? TDC.train : i == ex.actuals.count ? TDC.train.opacity(0.4) : TDC.track)
+                                .frame(width: 34, height: 8)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    if restUntil != nil { restTimer } else { setControls(ex) }
+
+                    HStack(spacing: 10) {
+                        Button { store.swap(harder: false) } label: { Text("Easier") }.buttonStyle(.plain)
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
+                            .padding(.horizontal, 16).padding(.vertical, 9)
+                            .background(TDC.surfaceFill).clipShape(Capsule())
+                        Button { store.swap(harder: true) } label: { Text("Harder") }.buttonStyle(.plain)
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
+                            .padding(.horizontal, 16).padding(.vertical, 9)
+                            .background(TDC.surfaceFill).clipShape(Capsule())
+                    }
+                    if ex.manualSwap != "none" {
+                        Text("Swapped \(ex.manualSwap == "harder" ? "up" : "down") — engine will notice")
+                            .font(.system(size: 11)).foregroundStyle(TDC.warning)
+                    }
+
+                    if s.idx + 1 < s.exercises.count {
+                        Text("Next: \(s.exercises[s.idx + 1].exercise.name)")
+                            .font(.system(size: 12)).foregroundStyle(TDC.text3)
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .tdCard()
-
-            // set pills
-            HStack(spacing: 8) {
-                ForEach(0..<ex.setsPlanned, id: \.self) { i in
-                    Capsule()
-                        .fill(i < ex.actuals.count ? TDC.train : i == ex.actuals.count ? TDC.train.opacity(0.4) : TDC.track)
-                        .frame(width: 34, height: 8)
-                }
-            }
-
-            if restUntil != nil { restTimer } else { setControls(ex) }
-
-            HStack(spacing: 10) {
-                Button { store.swap(harder: false) } label: { Text("Easier") }.buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
-                    .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(TDC.surfaceFill).clipShape(Capsule())
-                Button { store.swap(harder: true) } label: { Text("Harder") }.buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
-                    .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(TDC.surfaceFill).clipShape(Capsule())
-            }
-            if ex.manualSwap != "none" {
-                Text("Swapped \(ex.manualSwap == "harder" ? "up" : "down") — engine will notice")
-                    .font(.system(size: 11)).foregroundStyle(TDC.warning)
-            }
-
-            if s.idx + 1 < s.exercises.count {
-                Text("Next: \(s.exercises[s.idx + 1].exercise.name)")
-                    .font(.system(size: 12)).foregroundStyle(TDC.text3)
-            }
-            Spacer()
+            .scrollIndicators(.hidden)
         }
         .padding(20)
+        .padding(.top, 10)
     }
 
     private func setControls(_ ex: TrainStore.LiveExercise) -> some View {

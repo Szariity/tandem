@@ -54,12 +54,13 @@ enum PlanLayout {
 /// drop a task on it to schedule (15-minute snap).
 struct PlanTimeline: View {
     @Environment(PlanStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let date: TLocalDate
     var openForm: (ItemFormRequest) -> Void
     var hourH: CGFloat = 58
     var bottomInset: CGFloat = 24
     @State private var targeted = false
-    private let gutter: CGFloat = 58
+    private var gutter: CGFloat { sizeClass == .compact ? 44 : 58 }
 
     var body: some View {
         let dayItems = store.items(on: date)
@@ -123,7 +124,7 @@ struct PlanTimeline: View {
             ForEach(0..<24, id: \.self) { h in
                 HStack(alignment: .top, spacing: 8) {
                     Text(TDTime.hourLabel(h))
-                        .font(.system(size: 11, weight: .medium)).monospacedDigit()
+                        .font(.system(size: sizeClass == .compact ? 10 : 11, weight: .medium)).monospacedDigit()
                         .foregroundStyle(TDC.text3)
                         .frame(width: gutter - 10, alignment: .trailing)
                         .offset(y: -7)

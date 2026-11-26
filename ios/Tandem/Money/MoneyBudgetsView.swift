@@ -61,13 +61,16 @@ struct MoneyBudgetsView: View {
                             .lineLimit(1).minimumScaleFactor(0.7)
                         Text("\(TDMoney.zarCompactWhole(line.spent)) / \(TDMoney.zarCompactWhole(line.limit))")
                             .font(.system(size: 12)).foregroundStyle(TDC.text2)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                         if line.isOver {
                             Text("Over by \(TDMoney.zar(line.spent - line.limit)) · \(Int((line.pctUsed * 100).rounded()))%")
                                 .font(.system(size: 12.5, weight: .bold)).foregroundStyle(TDC.negative)
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         } else {
                             Text("\(TDMoney.zar(line.remaining)) left · \(Int((line.pctUsed * 100).rounded()))%")
                                 .font(.system(size: 12.5, weight: .bold))
                                 .foregroundStyle(line.pctUsed >= 0.8 ? TDC.warning : TDC.text)
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         }
                     }
                     .frame(maxWidth: .infinity)

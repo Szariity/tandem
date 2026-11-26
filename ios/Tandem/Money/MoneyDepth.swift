@@ -15,12 +15,14 @@ struct MoneyAccountsView: View {
                         TDIconBadge(systemName: a.icon, color: a.colorKey == "money" ? TDC.money : a.colorKey == "warning" ? TDC.warning : TDC.info)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(a.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(TDC.text)
+                                .lineLimit(1)
                             Text(a.type.capitalized + (a.includeInNet ? "" : " · excluded from net"))
-                                .font(.system(size: 12)).foregroundStyle(TDC.text2)
+                                .font(.system(size: 12)).foregroundStyle(TDC.text2).lineLimit(1)
                         }
-                        Spacer()
+                        Spacer(minLength: 4)
                         Text(TDMoney.zarSigned(bal, positivePrefix: ""))
                             .font(.system(size: 15, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(bal >= 0 ? TDC.text : TDC.negative)
                     }
                     .padding(14)
@@ -70,9 +72,11 @@ struct MoneyMoreView: View {
                     ForEach(store.upcomingSoon) { u in
                         HStack {
                             Text(u.name).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
-                            Spacer()
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
                             Text(u.date.shortLabel()).font(.system(size: 11)).foregroundStyle(TDC.text3)
                             Text(TDMoney.zarCompactWhole(u.amountMinor)).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text)
+                                .lineLimit(1).fixedSize()
                         }
                     }
                     Text("Recurring rules auto-post on their due date; Mark paid posts early.")

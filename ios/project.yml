@@ -1,7 +1,6 @@
 name: Tandem
 options:
   bundleIdPrefix: com.tandem
-  deploymentTarget: "17.0"
 packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
@@ -12,6 +11,7 @@ targets:
   Tandem:
     type: application
     platform: iOS
+    deploymentTarget: "17.0"
     sources:
       - path: Tandem
       - path: Shared
@@ -22,7 +22,7 @@ targets:
         CFBundleDisplayName: Tandem
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "2"
-        UILaunchScreen_Generation: true
+        UILaunchScreen: {}
         NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: "Unlock Tandem Money"
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -51,6 +51,7 @@ targets:
   TandemWidgets:
     type: app-extension
     platform: iOS
+    deploymentTarget: "17.0"
     sources:
       - path: TandemWidgets
       - path: Shared

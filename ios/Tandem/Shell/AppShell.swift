@@ -105,7 +105,7 @@ struct RootView: View {
             HStack(spacing: 0) {
                 tabButton(.home)
                 tabButton(.plan)
-                captureButton
+                Color.clear.frame(width: 58, height: 1)
                 tabButton(.money)
                 tabButton(.train)
             }
@@ -114,6 +114,10 @@ struct RootView: View {
             .tdGlass(Capsule())
             .padding(.horizontal, 12)
             .padding(.bottom, 14)
+
+            // floats above the pill's glass — must render after it or the material covers it
+            captureButton
+                .padding(.bottom, 26)
         }
     }
 

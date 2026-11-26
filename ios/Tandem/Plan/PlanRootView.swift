@@ -21,6 +21,7 @@ struct ItemFormRequest: Identifiable {
 struct PlanRootView: View {
     @Environment(PlanStore.self) private var store
     @Environment(NavBus.self) private var navBus
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var sub: PlanSub = .today
     @State private var form: ItemFormRequest?
 
@@ -36,16 +37,23 @@ struct PlanRootView: View {
                             .buttonStyle(.tdPressable)
                         }
                     }
-                    .padding(.leading, 20).padding(.vertical, 10)
+                    .padding(.leading, 16).padding(.vertical, 10)
                 }
                 Button { form = ItemFormRequest() } label: {
-                    Label("New", systemImage: "plus")
-                        .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .tdGlass(Capsule(), tint: TDC.plan.opacity(0.8), interactive: true)
+                    if sizeClass == .compact {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .tdGlass(Circle(), tint: TDC.plan.opacity(0.8), interactive: true)
+                    } else {
+                        Label("New", systemImage: "plus")
+                            .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .tdGlass(Capsule(), tint: TDC.plan.opacity(0.8), interactive: true)
+                    }
                 }
                 .buttonStyle(.tdPressable)
-                .padding(.trailing, 20)
+                .padding(.trailing, 16)
             }
 
             Group {

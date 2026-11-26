@@ -161,12 +161,15 @@ struct TDChip: View {
     var selected = false
     var accent: Color = TDC.brand1
     var systemImage: String? = nil
+    @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
-        HStack(spacing: 6) {
-            if let s = systemImage { Image(systemName: s).font(.system(size: 11, weight: .semibold)) }
-            Text(title).font(.system(size: 13, weight: .semibold))
+        let compact = sizeClass == .compact
+        HStack(spacing: 5) {
+            if let s = systemImage { Image(systemName: s).font(.system(size: compact ? 10 : 11, weight: .semibold)) }
+            Text(title).font(.system(size: compact ? 12 : 13, weight: .semibold))
+                .lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 15).padding(.vertical, 9)
+        .padding(.horizontal, compact ? 12 : 15).padding(.vertical, compact ? 8 : 9)
         .foregroundStyle(selected ? TDC.text : TDC.text2)
         .tdGlass(Capsule(), tint: selected ? accent.opacity(0.45) : nil)
     }

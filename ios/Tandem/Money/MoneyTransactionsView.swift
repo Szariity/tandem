@@ -137,12 +137,14 @@ struct MoneyTransactionsView: View {
 
                 // summary strip
                 let fs = FinanceCalc.summary(of: filtered, month: store.month)
-                HStack(spacing: 6) {
-                    Text("+\(TDMoney.zar(fs.income)) income").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.positive)
-                    Text("·").foregroundStyle(TDC.text3)
-                    Text("\u{2212}\(TDMoney.zar(fs.spent)) spent").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text)
-                    Text("·").foregroundStyle(TDC.text3)
-                    Text("\(fs.net >= 0 ? "+" : "")\(TDMoney.zar(fs.net)) net").font(.system(size: 12, weight: .semibold)).foregroundStyle(fs.net >= 0 ? TDC.positive : TDC.negative)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Text("+\(TDMoney.zar(fs.income)) income").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.positive)
+                        Text("·").foregroundStyle(TDC.text3)
+                        Text("\u{2212}\(TDMoney.zar(fs.spent)) spent").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text)
+                        Text("·").foregroundStyle(TDC.text3)
+                        Text("\(fs.net >= 0 ? "+" : "")\(TDMoney.zar(fs.net)) net").font(.system(size: 12, weight: .semibold)).foregroundStyle(fs.net >= 0 ? TDC.positive : TDC.negative)
+                    }
                 }
                 .frame(maxWidth: .infinity)
 
@@ -192,9 +194,10 @@ struct MoneyTransactionsView: View {
                     Text(subtitle(t, cat))
                         .font(.system(size: 12.5)).foregroundStyle(TDC.text3).lineLimit(1)
                 }
-                Spacer()
+                Spacer(minLength: 6)
                 Text(amountText(t))
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.75)
                     .foregroundStyle(isIncome ? TDC.positive : isTransfer ? TDC.text3 : TDC.text)
             }
             .padding(.vertical, 9)

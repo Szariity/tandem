@@ -99,7 +99,8 @@ struct PlanCalendarView: View {
             let first = month.firstWeekdayMondayStart()
             let dim = month.daysInMonth()
             let rows = (first - 1 + dim + 6) / 7
-            let cellH = max(60, (geo.size.height * gridShare - 22 - CGFloat(rows - 1) * 5) / CGFloat(rows))
+            let cellH = max(sizeClass == .compact ? 44 : 60,
+                            (geo.size.height * gridShare - 22 - CGFloat(rows - 1) * 5) / CGFloat(rows))
             VStack(spacing: 8) {
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
@@ -122,7 +123,7 @@ struct PlanCalendarView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, sizeClass == .compact ? 10 : 14)
 
                 // drag divider — grid vs agenda share follows the finger
                 HStack {
@@ -253,75 +254,131 @@ struct PlanCalendarView: View {
 
 struct PlanWeekGrid: View {
     @Environment(PlanStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let monday: TLocalDate
     @Binding var selected: TLocalDate
     var openForm: (ItemFormRequest) -> Void
     var bottomInset: CGFloat = 16
     var pickDay: (TLocalDate) -> Void
     private let hourH: CGFloat = 50
-    private let gutter: CGFloat = 50
+    private var compact: Bool { sizeClass == .compact }
+    private var gutter: CGFloat { compact ? 40 : 50 }
+    /// Compact: columns get a fixed width and scroll sideways (~3.5 days visible).
+    private let colW: CGFloat = 88
+    private let headH: CGFloat = 78
 
     var body: some View {
         let today = TLocalDate.today()
         let days = (0..<7).map { monday.addDays($0) }
         VStack(spacing: 6) {
-            // day headers — tap to open that day
-            HStack(spacing: 0) {
-                Spacer().frame(width: gutter, height: 1)
-                ForEach(days, id: \.self) { d in
-                    let due = store.due(on: d).count
-                    Button { pickDay(d) } label: {
-                        VStack(spacing: 3) {
-                            Text(d.weekdayLabel(short: true).uppercased())
-                                .font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
-                            Text("\(d.day)").font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(d == today ? Color.white : TDC.text)
-                                .frame(width: 32, height: 32)
-                                .background(d == today ? TDC.plan : Color.clear, in: Circle())
-                            Text(due > 0 ? "\(due) due" : " ").font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(TDC.warning)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 4)
-                        .background(d == selected && d != today ? TDC.plan.opacity(0.16) : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(d == selected && d != today ? TDC.plan.opacity(0.7) : Color.clear, lineWidth: 1.5))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+            if !compact {
+                HStack(spacing: 0) {
+                    Spacer().frame(width: gutter, height: 1)
+                    ForEach(days, id: \.self) { d in dayHeader(d, today: today) }
                 }
+                .padding(.vertical, 6)
+                .tdGlass(radius: 16)
             }
-            .padding(.vertical, 6)
-            .tdGlass(radius: 16)
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    ZStack(alignment: .topLeading) {
-                        VStack(spacing: 0) {
-                            ForEach(0..<24, id: \.self) { h in
-                                HStack(alignment: .top, spacing: 6) {
-                                    Text(TDTime.hourLabel(h)).font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(TDC.text3)
-                                        .frame(width: gutter - 8, alignment: .trailing).offset(y: -6)
-                                    TDC.hairline.frame(height: 1)
-                                }
-                                .frame(height: hourH, alignment: .top)
-                                .id(h)
-                            }
-                        }
-                        HStack(spacing: 0) {
-                            Spacer().frame(width: gutter, height: 1)
-                            ForEach(days, id: \.self) { d in column(d, isToday: d == today) }
-                        }
-                    }
-                    .frame(height: 24 * hourH)
-                    .padding(.top, 10).padding(.bottom, bottomInset)
+                    if compact { compactGrid(days: days, today: today) }
+                    else { regularGrid(days: days, today: today) }
                 }
                 .scrollIndicators(.hidden)
                 .onAppear { proxy.scrollTo(max(0, TDTime.nowMinutes() / 60 - 2), anchor: .top) }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, compact ? 10 : 14)
+    }
+
+    private func dayHeader(_ d: TLocalDate, today: TLocalDate) -> some View {
+        let due = store.due(on: d).count
+        return Button { pickDay(d) } label: {
+            VStack(spacing: 3) {
+                Text(d.weekdayLabel(short: true).uppercased())
+                    .font(.system(size: compact ? 9 : 10, weight: .bold)).foregroundStyle(TDC.text3)
+                Text("\(d.day)").font(.system(size: compact ? 15 : 16, weight: .bold))
+                    .foregroundStyle(d == today ? Color.white : TDC.text)
+                    .frame(width: compact ? 28 : 32, height: compact ? 28 : 32)
+                    .background(d == today ? TDC.plan : Color.clear, in: Circle())
+                Text(due > 0 ? "\(due) due" : " ").font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(TDC.warning)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+            .background(d == selected && d != today ? TDC.plan.opacity(0.16) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(d == selected && d != today ? TDC.plan.opacity(0.7) : Color.clear, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func regularGrid(days: [TLocalDate], today: TLocalDate) -> some View {
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                ForEach(0..<24, id: \.self) { h in
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(TDTime.hourLabel(h)).font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(TDC.text3)
+                            .frame(width: gutter - 8, alignment: .trailing).offset(y: -6)
+                        TDC.hairline.frame(height: 1)
+                    }
+                    .frame(height: hourH, alignment: .top)
+                    .id(h)
+                }
+            }
+            HStack(spacing: 0) {
+                Spacer().frame(width: gutter, height: 1)
+                ForEach(days, id: \.self) { d in column(d, isToday: d == today) }
+            }
+        }
+        .frame(height: 24 * hourH)
+        .padding(.top, 10).padding(.bottom, bottomInset)
+    }
+
+    /// Compact: hour gutter pinned on the left, day columns scroll horizontally.
+    private func compactGrid(days: [TLocalDate], today: TLocalDate) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                Color.clear.frame(width: 1, height: headH + 6)   // header block + the VStack gap
+                ForEach(0..<24, id: \.self) { h in
+                    Text(TDTime.hourLabel(h)).font(.system(size: 9, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(TDC.text3)
+                        .frame(width: gutter - 6, height: hourH, alignment: .topTrailing)
+                        .offset(y: -6)
+                        .id(h)
+                }
+            }
+            .frame(width: gutter)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                VStack(spacing: 6) {
+                    HStack(spacing: 0) {
+                        ForEach(days, id: \.self) { d in dayHeader(d, today: today).frame(width: colW) }
+                    }
+                    .padding(.vertical, 6)
+                    .tdGlass(radius: 16)
+
+                    ZStack(alignment: .topLeading) {
+                        VStack(spacing: 0) {
+                            ForEach(0..<24, id: \.self) { _ in
+                                TDC.hairline.frame(height: 1).frame(height: hourH, alignment: .top)
+                            }
+                        }
+                        HStack(spacing: 0) {
+                            ForEach(days, id: \.self) { d in
+                                column(d, isToday: d == today).frame(width: colW)
+                            }
+                        }
+                    }
+                    .frame(height: 24 * hourH)
+                }
+                .padding(.trailing, 4)
+            }
+        }
+        .padding(.top, 10).padding(.bottom, bottomInset)
     }
 
     private func y(_ mins: Int) -> CGFloat { CGFloat(mins) / 60 * hourH }
