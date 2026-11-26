@@ -143,29 +143,30 @@ struct RootView: View {
     private var sidebar: some View {
         ZStack(alignment: .trailing) {
             if effectiveWidth < 160 { railSidebar } else { fullSidebar }
-            // drag / tap handle on the trailing edge
-            Rectangle().fill(.clear).frame(width: 16)
+            // wide invisible drag handle on the trailing edge — drag is the only collapse affordance
+            Rectangle().fill(.clear).frame(width: 30)
                 .contentShape(Rectangle())
                 .gesture(sidebarDrag)
-                .onTapGesture { railMode.toggle() }
         }
         .background {
-            Rectangle().fill(.regularMaterial).ignoresSafeArea()
-            LinearGradient(colors: [TDC.brand2.opacity(0.10), TDC.brand1.opacity(0.03)],
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+            LinearGradient(colors: [TDC.brand2.opacity(0.14), TDC.brand1.opacity(0.05), Color.clear],
                            startPoint: .top, endPoint: .bottom)
         }
         .overlay(alignment: .trailing) { TDC.hairline.frame(width: 1) }
     }
 
     private var sidebarDrag: some Gesture {
-        DragGesture(minimumDistance: 8)
+        DragGesture(minimumDistance: 4)
             .onChanged { v in
                 let base = railMode ? railW : fullW
                 dragWidth = min(fullW, max(railW, base + v.translation.width))
             }
             .onEnded { v in
                 let base = railMode ? railW : fullW
-                railMode = base + v.translation.width < (railW + fullW) / 2
+                // velocity-aware fling: fast left → collapse, fast right → expand
+                let projected = base + v.translation.width + v.velocity.width * 0.35
+                railMode = projected < (railW + fullW) / 2
                 dragWidth = nil
             }
     }
@@ -204,7 +205,7 @@ struct RootView: View {
 
     private func railIcon(_ m: TDModule) -> some View {
         Button {
-            if module == m { railMode.toggle() } else { module = m }
+            if module == m && m != .settings { railMode.toggle() } else { module = m }
         } label: {
             Image(systemName: m.icon)
                 .font(.system(size: 19))
@@ -231,11 +232,6 @@ struct RootView: View {
                 TDBrandMark(size: 30)
                 Text("Tandem").font(.system(size: 19, weight: .bold)).foregroundStyle(TDC.text)
                 Spacer()
-                Button { railMode = true } label: {
-                    Image(systemName: "sidebar.left").font(.system(size: 15))
-                        .foregroundStyle(TDC.text3).padding(8)
-                }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 10).padding(.bottom, 12)
 
@@ -286,10 +282,19 @@ struct RootView: View {
     private func sidebarRow(_ m: TDModule) -> some View {
         Button { module = m } label: {
             HStack(spacing: 12) {
+                // icon rides in a gradient badge when selected — same language as the rail/iPhone pills
                 Image(systemName: m.icon)
-                    .font(.system(size: 16))
-                    .foregroundStyle(module == m ? m.accent : TDC.text2)
-                    .frame(width: 22)
+                    .font(.system(size: 15))
+                    .foregroundStyle(module == m ? .white : TDC.text2)
+                    .frame(width: 32, height: 32)
+                    .background(
+                        module == m
+                            ? LinearGradient(colors: [m.gradient.0, m.gradient.1],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing)
+                            : LinearGradient(colors: [TDC.surface2, TDC.surface2],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                 Text(m.label)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(module == m ? TDC.text : TDC.text2)
@@ -299,8 +304,8 @@ struct RootView: View {
                         .foregroundStyle(m.accent)
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 11)
-            .background(module == m ? m.accent.opacity(0.16) : .clear)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(module == m ? m.accent.opacity(0.14) : .clear)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.tdPressable)

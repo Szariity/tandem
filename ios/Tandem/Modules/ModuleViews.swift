@@ -23,11 +23,13 @@ struct HomeView: View {
         switch m {
         case .plan:
             let today = TLocalDate.today()
-            let open = plan.items(on: today).filter { $0.status == "open" }
+            let open = plan.tasksSorted(
+                plan.items(on: today).filter { $0.status == "open" && $0.kind == .task },
+                today: today)
             let overdue = plan.overdue(today: today)
             if let next = open.first {
                 let extra = open.count + overdue.count - 1
-                return extra > 0 ? "\(next.title) +\(extra)" : next.title
+                return extra > 0 ? "Next: \(next.title) · +\(extra) more" : "Next: \(next.title)"
             }
             return overdue.isEmpty ? "nothing due" : "\(overdue.count) overdue"
         case .focus:

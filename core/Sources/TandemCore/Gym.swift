@@ -258,7 +258,9 @@ public enum GymEngine {
         let secondaries = ladders.filter { $0.area != area && $0.secondaryAreas.contains(area) && usable($0) }
             .sorted(by: byRecency)
         let cands = primaries + secondaries
+        // budget scales both slot count AND volume per slot
         let n = minutes <= 10 ? 3 : minutes <= 20 ? 5 : 7
+        let setDelta = minutes <= 10 ? -1 : minutes >= 35 ? 1 : 0
         var slots: [Slot] = []
         for l in cands.prefix(n) {
             let rungs = rungsOf(l.id)
@@ -269,7 +271,9 @@ public enum GymEngine {
             while idx > 0 && !rungs[idx].equipment.allSatisfy({ equipment.contains($0) }) { idx -= 1 }
             let ex = rungs[idx]
             let rest = ex.isHold || ex.lo <= 8 ? 90 : 60
-            slots.append(Slot(ladder: l, exercise: ex, sets: st.sets, target: st.target, restSec: rest))
+            slots.append(Slot(ladder: l, exercise: ex,
+                              sets: min(6, max(2, st.sets + setDelta)),
+                              target: st.target, restSec: rest))
         }
         return slots
     }

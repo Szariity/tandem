@@ -12,11 +12,14 @@ struct PlanMatrixView: View {
     var body: some View {
         let today = TLocalDate.today()
         let list = store.scope(scope, today: today)
-        VStack(spacing: 10) {
-            // scope — segmented, in its own comfortable row
-            TDSeg(options: PlanStore.PlanScope.allCases, label: { $0.rawValue },
-                  selection: $scope, activeColor: TDC.plan)
-                .padding(.horizontal, 20)
+        VStack(spacing: 6) {
+            // scope — compact dropdown, less chrome than a chip row
+            HStack {
+                TDMenuChip(options: PlanStore.PlanScope.allCases, label: { $0.rawValue },
+                           selection: $scope, accent: TDC.plan)
+                Spacer()
+            }
+            .padding(.horizontal, 20)
 
             // column headers tight to the grid
             HStack(spacing: 10) {
@@ -26,7 +29,7 @@ struct PlanMatrixView: View {
                 Text("NOT URGENT").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
                     .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 16).padding(.top, 4)
 
             GeometryReader { geo in
                 let h = max(160, (geo.size.height - 10) / 2)
@@ -37,7 +40,7 @@ struct PlanMatrixView: View {
                 .padding(.horizontal, 16)
             }
         }
-        .padding(.bottom, 150)
+        .padding(.bottom, 96)
     }
 
     private func matrixRow(label: String, quads: [TDDQuadrant], items: [TDItem], today: TLocalDate, height: CGFloat) -> some View {

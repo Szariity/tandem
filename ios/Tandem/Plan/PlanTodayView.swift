@@ -117,6 +117,9 @@ struct PlanTodayView: View {
             // blocks, items and the now-line — all inside the item layer so offsets line up
             GeometryReader { geo in
                 let w = geo.size.width - 66
+                if selected == today, nowInsideGrid {
+                    nowLine(geo: geo).id("now")
+                }
                 ForEach(blocks) { b in
                     if let t = b.startTime {
                         band(b, width: w).offset(x: 58, y: offset(t))
@@ -126,9 +129,6 @@ struct PlanTodayView: View {
                     if let t = i.startTime {
                         itemBlock(i, width: w).offset(x: 58, y: offset(t))
                     }
-                }
-                if selected == today {
-                    nowLine(geo: geo).id("now")
                 }
             }
             .padding(.horizontal, 14)
@@ -213,7 +213,14 @@ struct PlanTodayView: View {
         }
     }
 
-    /// Red now-line — drawn inside the grid layer at the same horizontal band as hour labels.
+    /// Only show the now-line when the current time is actually inside the grid's hours.
+    private var nowInsideGrid: Bool {
+        let mins = Calendar.current.component(.hour, from: Date()) * 60
+            + Calendar.current.component(.minute, from: Date())
+        return mins >= startHour * 60 && mins < endHour * 60
+    }
+
+    /// Red now-line — drawn behind items so it marks time without slicing through cards.
     private func nowLine(geo: GeometryProxy) -> some View {
         let now = Date()
         let cal = Calendar.current
@@ -222,7 +229,7 @@ struct PlanTodayView: View {
         return HStack(spacing: 0) {
             Spacer().frame(width: 46)
             Circle().fill(TDC.q1).frame(width: 7, height: 7)
-            TDC.q1.frame(height: 1.5)
+            TDC.q1.opacity(0.55).frame(height: 1.5)
         }
         .frame(width: geo.size.width - 14)
         .offset(x: 14, y: y - 3.5)
@@ -236,7 +243,7 @@ struct PlanTodayView: View {
                 ($0.scheduledDate == selected || $0.dueDate == selected || (($0.dueDate ?? selected.addDays(1)) < selected && $0.scheduledDate != selected)) },
             today: today)
         return VStack(spacing: 0) {
-            // whole header is the tap target, not just the chevron
+            // whole header is the tap target; dragging the grabber opens/closes too
             Button {
                 withAnimation(.spring(duration: 0.3)) { agendaExpanded.toggle() }
             } label: {
@@ -251,9 +258,6 @@ struct PlanTodayView: View {
                                 .padding(8)
                         }
                         .buttonStyle(.plain)
-                        Image(systemName: agendaExpanded ? "chevron.down" : "chevron.up")
-                            .font(.system(size: 13, weight: .bold)).foregroundStyle(TDC.text3)
-                            .padding(.trailing, 4)
                     }
                     .padding(.horizontal, 16)
                 }
@@ -283,11 +287,16 @@ struct PlanTodayView: View {
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(TDC.hairline, lineWidth: 1))
         .padding(.horizontal, 10).padding(.bottom, 10)
         .offset(y: dragOffset)
-        .gesture(DragGesture(minimumDistance: 20)
-            .onChanged { v in dragOffset = max(0, v.translation.height) }
+        .gesture(DragGesture(minimumDistance: 10)
+            .onChanged { v in
+                // live-follow the finger: collapsed → allow pulling up; expanded → pulling down
+                dragOffset = agendaExpanded ? max(0, v.translation.height) : min(0, v.translation.height)
+            }
             .onEnded { v in
-                if v.translation.height > 60 && agendaExpanded {
-                    withAnimation(.spring(duration: 0.25)) { agendaExpanded = false }
+                if !agendaExpanded && (v.translation.height < -50 || v.velocity.height < -300) {
+                    withAnimation(.spring(duration: 0.28)) { agendaExpanded = true }
+                } else if agendaExpanded && (v.translation.height > 60 || v.velocity.height > 300) {
+                    withAnimation(.spring(duration: 0.28)) { agendaExpanded = false }
                 }
                 withAnimation(.spring(duration: 0.25)) { dragOffset = 0 }
             })

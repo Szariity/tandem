@@ -17,17 +17,14 @@ struct PlanInboxView: View {
     var body: some View {
         let today = TLocalDate.today()
         VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Smart.allCases, id: \.self) { s in
-                        Button { smart = s } label: {
-                            TDChip(title: s.rawValue, selected: smart == s, accent: TDC.plan)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 20).padding(.vertical, 4)
+            HStack {
+                TDMenuChip(options: Smart.allCases, label: { $0.rawValue },
+                           selection: $smart, accent: TDC.plan)
+                Spacer()
+                Text("\(rows(today: today).count) item\(rows(today: today).count == 1 ? "" : "s")")
+                    .font(.system(size: 11)).foregroundStyle(TDC.text3)
             }
+            .padding(.horizontal, 20).padding(.vertical, 6)
 
             List {
                 ForEach(rows(today: today)) { i in
@@ -146,57 +143,68 @@ struct PlanCalendarView: View {
 
     private func weekStart(_ d: TLocalDate) -> TLocalDate { d.addDays(-(d.weekdayMon() - 1)) }
 
-    // month grid + day agenda below
+    // month grid + day agenda below — grid flexes to fill ~55% of vertical space
     private var monthBody: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 24) {
-                Button { month = month.previous } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(TDC.plan).padding(10)
-                }
-                .buttonStyle(.plain)
-                Text(month.label).font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
-                Button { month = month.next } label: {
-                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(TDC.plan).padding(10)
-                }
-                .buttonStyle(.plain)
-            }
-            .frame(maxWidth: .infinity)
-
+        GeometryReader { geo in
             let first = month.firstWeekdayMondayStart() // 1=Mon
             let dim = month.daysInMonth()
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
-                ForEach(["M", "T", "W", "T", "F", "S", "S"], id: \.self) {
-                    Text($0).font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
-                        .frame(height: 14)
+            let rows = (first - 1 + dim + 6) / 7
+            let cellH = max(72, (geo.size.height * 0.58 - 20 - CGFloat(rows - 1) * 5) / CGFloat(rows))
+            VStack(spacing: 8) {
+                HStack(spacing: 24) {
+                    Button { month = month.previous } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(TDC.plan).padding(10)
+                    }
+                    .buttonStyle(.plain)
+                    Text(month.label).font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
+                    Button { month = month.next } label: {
+                        Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(TDC.plan).padding(10)
+                    }
+                    .buttonStyle(.plain)
+                    Button { openForm(ItemFormRequest(date: selected)) } label: {
+                        Image(systemName: "plus").font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(TDC.plan).padding(10)
+                    }
+                    .buttonStyle(.plain)
                 }
-                ForEach(0..<(first - 1 + dim), id: \.self) { c in
-                    if c < first - 1 { Color.clear.frame(height: 52) }
-                    else {
-                        let d = TLocalDate(year: month.year, month: month.month, day: c - first + 2)
-                        dayCell(d)
+                .frame(maxWidth: .infinity)
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 5) {
+                    ForEach(["M", "T", "W", "T", "F", "S", "S"], id: \.self) {
+                        Text($0).font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
+                            .frame(height: 14)
+                    }
+                    ForEach(0..<(rows * 7), id: \.self) { c in
+                        if c < first - 1 || c >= first - 1 + dim {
+                            Color.clear.frame(height: cellH)
+                        } else {
+                            let d = TLocalDate(year: month.year, month: month.month, day: c - first + 2)
+                            dayCell(d, height: cellH)
+                        }
                     }
                 }
-            }
-            .padding(.horizontal, 14)
+                .padding(.horizontal, 14)
 
-            Divider().overlay(TDC.hairline).padding(.vertical, 2)
-            agendaBody(from: selected, days: 1)
+                Divider().overlay(TDC.hairline).padding(.vertical, 2)
+                agendaBody(from: selected, days: 1)
+            }
         }
     }
 
-    /// Day cell: number + up to 2 real item chips + "+N" — actual info, not just a dot.
-    private func dayCell(_ d: TLocalDate) -> some View {
+    /// Day cell: number + as many item chips as fit the (dynamic) cell height + "+N more".
+    private func dayCell(_ d: TLocalDate, height: CGFloat) -> some View {
         let items = store.items(on: d) + store.due(on: d).filter { $0.scheduledDate != d }
         let isToday = d == TLocalDate.today()
+        let maxItems = max(2, Int((height - 28) / 12))
         return Button { selected = d } label: {
             VStack(spacing: 2) {
                 Text("\(d.day)").font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(d == selected ? .white : isToday ? TDC.plan : TDC.text)
                     .frame(width: 24, height: 24)
                     .background(d == selected ? TDC.plan : .clear, in: Circle())
-                ForEach(items.prefix(2)) { i in
+                ForEach(items.prefix(maxItems)) { i in
                     Text(i.title)
                         .font(.system(size: 7.5, weight: .medium))
                         .foregroundStyle(i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2)
@@ -206,11 +214,12 @@ struct PlanCalendarView: View {
                         .background((i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2).opacity(0.12))
                         .clipShape(RoundedRectangle(cornerRadius: 3))
                 }
-                if items.count > 2 {
-                    Text("+\(items.count - 2)").font(.system(size: 8, weight: .semibold)).foregroundStyle(TDC.text3)
+                if items.count > maxItems {
+                    Text("+\(items.count - maxItems) more").font(.system(size: 8, weight: .semibold)).foregroundStyle(TDC.text3)
                 }
+                Spacer(minLength: 0)
             }
-            .frame(height: 52, alignment: .top)
+            .frame(height: height, alignment: .top)
             .padding(.horizontal, 2)
         }
         .buttonStyle(.plain)

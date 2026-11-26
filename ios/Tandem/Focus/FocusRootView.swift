@@ -131,6 +131,7 @@ struct FocusRootView: View {
 struct FocusTimerView: View {
     @Environment(FocusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var dragDown: CGFloat = 0
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -139,6 +140,9 @@ struct FocusTimerView: View {
             ZStack {
                 TDAmbient(module: .focus).ignoresSafeArea()
                 VStack(spacing: 18) {
+                    // grabber — swipe down leaves the session running in the background
+                    Capsule().fill(TDC.text3.opacity(0.4)).frame(width: 44, height: 5)
+                        .padding(.top, 6)
                     Text(store.session?.title ?? "Focus")
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(TDC.text2)
 
@@ -172,6 +176,16 @@ struct FocusTimerView: View {
                 .padding(24)
             }
         }
+        .offset(y: dragDown)
+        .gesture(DragGesture(minimumDistance: 12)
+            .onChanged { v in dragDown = max(0, v.translation.height) }
+            .onEnded { v in
+                if v.translation.height > 90 || v.velocity.height > 400 {
+                    dismiss()   // session keeps running — "Return to focus" pill brings it back
+                } else {
+                    withAnimation(.spring(duration: 0.25)) { dragDown = 0 }
+                }
+            })
         .onChange(of: store.running) { _, r in if !r { dismiss() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

@@ -6,31 +6,26 @@ struct MoneyOverviewView: View {
     var goToTransactions: (Int?) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var columns: [GridItem] {
-        sizeClass == .regular ? [GridItem(.flexible()), GridItem(.flexible())] : [GridItem(.flexible())]
-    }
-
-    /// Pins a card to the top of its (possibly taller) grid cell so rows seat evenly.
-    private func topAligned<V: View>(_ v: V) -> some View {
-        VStack(spacing: 0) { v; Spacer(minLength: 0) }
-    }
-
     var body: some View {
         @Bindable var store = store
         ScrollView {
             VStack(spacing: 12) {
                 MonthSelector(month: $store.month)
 
-                LazyVGrid(columns: columns, spacing: 12) {
-                    topAligned(summaryCard)
-                    topAligned(budgetCard)
-                    topAligned(dailyCalendar).gridCellColumns(sizeClass == .regular ? 2 : 1)
-                    topAligned(topCategoriesCard)
-                    topAligned(upcomingCard)
+                if sizeClass == .regular {
+                    // mosaic: two independent columns pack tight — no row-height gaps
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(spacing: 12) { summaryCard; dailyCalendar; upcomingCard }
+                        VStack(spacing: 12) { budgetCard; topCategoriesCard }
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        summaryCard; budgetCard; dailyCalendar; topCategoriesCard; upcomingCard
+                    }
                 }
-                .padding(.horizontal, sizeClass == .regular ? 28 : 20)
-                .padding(.bottom, 110)
             }
+            .padding(.horizontal, sizeClass == .regular ? 28 : 20)
+            .padding(.bottom, 110)
         }
         .scrollIndicators(.hidden)
     }

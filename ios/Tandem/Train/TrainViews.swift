@@ -175,6 +175,7 @@ struct TilePreviewSheet: View {
 
     var body: some View {
         let slots = store.generate(area: area, minutes: minutes + shuffle * 0)
+        let est = Int((Double(slots.map { Double($0.sets) * (Double($0.target) * 3 + Double($0.restSec)) }.reduce(0, +)) / 60 / 5).rounded()) * 5
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
@@ -186,6 +187,10 @@ struct TilePreviewSheet: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    // live estimate — makes the duration change obvious even when the list is similar
+                    Text("\(slots.count) exercise\(slots.count == 1 ? "" : "s") · ~\(est) min")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(slots, id: \.exercise.id) { s in
                         HStack(spacing: 12) {
                             TDIconBadge(systemName: "figure.strengthtraining.traditional", color: TDC.train)

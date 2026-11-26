@@ -5,21 +5,38 @@ import TandemCore
 
 struct MoneyInsightsView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let today = TLocalDate.today()
         let summary = store.summary
         ScrollView {
-            VStack(spacing: 14) {
-                paydayCard(today: today)
-                forecastCard(summary: summary, today: today)
-                dayBars(summary: summary, today: today)
-                deltasCard(today: today)
-                largestCard
-                upcomingCard
+            if sizeClass == .regular {
+                // mosaic columns — cards pack tight without row-height gaps
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(spacing: 14) {
+                        paydayCard(today: today)
+                        forecastCard(summary: summary, today: today)
+                        deltasCard(today: today)
+                    }
+                    VStack(spacing: 14) {
+                        dayBars(summary: summary, today: today)
+                        largestCard
+                        upcomingCard
+                    }
+                }
+            } else {
+                VStack(spacing: 14) {
+                    paydayCard(today: today)
+                    forecastCard(summary: summary, today: today)
+                    dayBars(summary: summary, today: today)
+                    deltasCard(today: today)
+                    largestCard
+                    upcomingCard
+                }
             }
-            .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 150)
         }
+        .padding(.horizontal, sizeClass == .regular ? 28 : 20).padding(.top, 4).padding(.bottom, 150)
     }
 
     /// Salary lands on the 25th — countdown ring to next payday.

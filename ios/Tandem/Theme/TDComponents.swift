@@ -133,6 +133,33 @@ struct TDSeg<Option: Hashable>: View {
     }
 }
 
+/// Compact dropdown selector — replaces cramped chip rows for filters/scopes.
+struct TDMenuChip<Option: Hashable>: View {
+    let options: [Option]
+    let label: (Option) -> String
+    @Binding var selection: Option
+    var accent: Color = TDC.plan
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.self) { o in
+                Button { selection = o } label: {
+                    if o == selection { Label(label(o), systemImage: "checkmark") }
+                    else { Text(label(o)) }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(label(selection)).font(.system(size: 13, weight: .bold))
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(accent)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(accent.opacity(0.14), in: Capsule())
+            .overlay(Capsule().stroke(accent.opacity(0.3), lineWidth: 1))
+        }
+    }
+}
+
 // MARK: - Progress bar + ring
 
 struct TDBar: View {
