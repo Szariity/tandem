@@ -11,7 +11,7 @@
 ## 2. Stack (decided)
 
 1) **iOS/iPadOS app**: Swift 5.10 language mode, SwiftUI, minimum **iOS 17.0** (needed for interactive widgets and `Observable`). Universal (iPhone + iPad), `TARGETED_DEVICE_FAMILY "1,2"`.
-2) **Local database**: SQLite via **GRDB.swift** (SPM, pin an exact 6.x or 7.x version at project start and record it in `AGENTS.md`). Database file lives in the App Group container so the widget extension can read it.
+2) **Local database**: SQLite via **GRDB.swift** (SPM, pin an exact 6.x or 7.x version at project start and record it in `AGENTS.md`). Database file lives in the app's **private** container — App Groups confirmed unavailable under free signing (§3.4).
 3) **Charts**: Apple **Swift Charts**. No third-party chart library.
 4) **Widgets / Live Activity**: WidgetKit + AppIntents + ActivityKit.
 5) **Calendars**: EventKit (read-only mirror).
@@ -25,9 +25,7 @@
 1) Apps expire after **7 days** and must be re-signed (Sideloadly auto-refresh over Wi-Fi/USB). Therefore: data MUST survive reinstall. The local database is a cache of the server; after reinstall, pairing + full pull restores everything. Also provide manual JSON export.
 2) **Not available**: push notifications (APNs), iCloud/CloudKit, Sign in with Apple, HealthKit, Siri intents donation requiring entitlements, App Store. Do not add these entitlements — the build will fail to sign.
 3) **Available**: local notifications, background app refresh (`BGAppRefreshTask`), EventKit, Face ID (`LocalAuthentication`), Keychain, WidgetKit extension, AppIntents, ActivityKit Live Activities (local updates only).
-4) **App Groups** are needed to share the database between app and widget. Sideloadly re-signs with a rewritten bundle ID and may rewrite the group ID. **This is risk R1 and is validated in milestone M0** (see `11-roadmap.md`). Rules to keep it working:
-   1) Never hard-code the group ID string in Swift. Read it at runtime from the entitlements-derived Info.plist key `TandemAppGroup` (set via build setting), with fallback discovery: the first value of `com.apple.security.application-groups` read from the embedded provisioning profile.
-   2) If M0 shows App Groups cannot work under Sideloadly, switch to the fallback in `08-widgets-notifications.md` §6 (widgets fetch a snapshot from the sync server).
+4) **App Groups — RESOLVED 2026-11-26: not available under free signing.** M0.1 verified on-device that the signed provisioning profile grants zero groups (no rewritten group either — `ProvisioningInfo` reads the profile). Consequences: the database lives in the app's private container; widget features are on hold (D27). If a paid developer account is adopted, App Groups will be granted and the original widget design (`08-widgets-notifications.md` §1) applies unchanged — keep the entitlements files in `project.yml` so this is ready. Runtime group-ID discovery (`ProvisioningInfo`) stays in `Shared` for that future and is harmless under free signing.
 5) Free accounts allow a limited number of App IDs per week (app + widget extension = 2). Do not add more extensions than the one widget extension.
 6) Bundle IDs: app `com.tandem.app`, widget extension `com.tandem.app.widgets`, App Group `group.com.tandem.app`.
 

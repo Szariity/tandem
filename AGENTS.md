@@ -27,10 +27,12 @@ WidgetKit), sync server on Azure VM, Windows app later.
 
 1) One universal IPA (`TARGETED_DEVICE_FAMILY = 1,2`): iPhone = tab-bar layout,
    iPad = sidebar layout, chosen at runtime by size class.
-2) App Group `group.com.tandem.app` shares the GRDB database between app and
-   widget — free-provisioning support is R1, validated in M0; record the working
-   Sideloadly options (bundle ID handling, extension signing) HERE after first
-   install.
+2) App Group `group.com.tandem.app` is dead under free signing — CONFIRMED
+   2026-11-26 (M0.1 on iPad): signed profile grants zero app groups, no
+   container, no renamed group. Sideloadly options used: Apple ID Sideload,
+   Anisette auto — no setting changes this (server-side grant). Widgets are ON
+   HOLD per D27 until a paid dev account or the §6 server fallback is chosen.
+   Live Activities + local notifications DO work under free signing.
 3) No APNs/iCloud/Sign-in-with-Apple/HealthKit entitlements — free signing
    cannot provide them (01-architecture.md §3).
 4) User runs iPadOS in glass/clear tinted mode — widget and Live Activity
@@ -40,15 +42,16 @@ WidgetKit), sync server on Azure VM, Windows app later.
    `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO`, `DEVELOPMENT_TEAM: ""`,
    `CODE_SIGN_STYLE: Manual`.
 
-## M0 verification checklist (first install — record results)
+## M0 results (iPad, Sideloadly free signing, 2026-11-26)
 
-1) Widget installs and shows the same counter value as the app (App Group works).
-2) Widget "+" button increments and the app sees the change (write path works).
-3) "Start test timer" → Live Activity counts down in Dynamic Island; at zero a
-   notification arrives with the "Increment" action; the action increments the
-   counter without opening the app.
-4) Reinstall → data restored (server backup — later milestone; M0 accepts data
-   loss but records whether the App Group container survived).
+1) App Group: DEAD — container MISSING, `embedded.mobileprovision` grants zero
+   groups. In-app counter writes no-op by design (M0 had no private fallback).
+2) Widget: installs and renders; "+" does nothing (no shared storage); widget
+   tap deep-links into the app (works).
+3) Live Activity: works on lock screen; "End test timer" kill switch added in
+   M0.2 (un-ended activities sit greyed-out otherwise). Notification action
+   path unverified — write target (app group) is moot anyway.
+4) App DB now lives in the app's private container; widgets deferred per D27.
 
 ## Pitfalls
 

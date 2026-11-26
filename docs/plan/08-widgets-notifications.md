@@ -4,9 +4,9 @@
 
 1) Widgets are SwiftUI views rendered from a **timeline**; they are not live apps. They cannot contain text fields, scroll views, or arbitrary gestures.
 2) iOS 17 **interactive widgets** allow `Button` and `Toggle` backed by an `AppIntent`. That is the only way to act without opening the app.
-3) Therefore: "check off a to-do" and "start/pause the Pomodoro" happen **in the widget**; "add a new to-do", "add an expense/income" open the app **directly on the Capture sheet with the keyboard up** (one tap from widget to typing). This is the fastest flow iOS permits; do not attempt text entry inside a widget.
-4) Widgets read the shared SQLite database in the App Group container (read-only connection) and write only through intents.
-5) The app calls `WidgetCenter.shared.reloadAllTimelines()` after any local write that affects widget content and after each sync pull (debounced 1 s).
+3) Therefore: "check off a to-do" and "start/pause the Pomodoro" happen **in the widget** while online (the intent writes through the §6 server endpoints); offline, the same buttons **deep-link into the app** which performs the action locally. "Add a new to-do", "add an expense/income" always open the app **directly on the Capture sheet with the keyboard up** (one tap from widget to typing). This is the fastest flow iOS permits; do not attempt text entry inside a widget.
+4) **Confirmed 2026-11-26 (M0): App Groups are NOT granted under free Sideloadly signing** — the embedded provisioning profile contains zero group IDs. There is no shared container; widgets fetch the server snapshot (§6) and cache it in their own container; the app keeps its database in its private container.
+5) The app calls `WidgetCenter.shared.reloadAllTimelines()` after any local write that affects widget content and after each sync pull (debounced 1 s); the widget's timeline provider then fetches a fresh snapshot or serves the last cached one.
 6) Countdown text uses `Text(timerInterval:countsDown:)` so it ticks without timeline reloads.
 7) No push: timelines are built ahead with entries at every known boundary (next event start, focus segment ends, midnight rollover).
 

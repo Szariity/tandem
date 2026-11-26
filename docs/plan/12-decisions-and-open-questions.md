@@ -30,6 +30,7 @@ This file wins over every other document when they disagree. Agents: do not reli
 24) **D24 Fresh start**: nothing is imported or inherited from any previous project. New app, new data, new design.
 25) **D25 Devices confirmed**: iPhone on iOS 27 (has Dynamic Island and the Action Button), iPad on iPadOS 26 — both satisfy the iOS 17 minimum.
 26) **D26 Shortcuts**: Tandem exposes App Intents to the iOS Shortcuts app so Bjorn can assign the Action Button himself (`08-widgets-notifications.md` §7).
+27) **D27 Widgets on hold** (2026-11-26, Bjorn): build NO widget features until the signing question is settled — free signing confirmed dead for App Groups (R1), paid developer account ($99/yr) would restore the original design plus push. Widget code may stay in the repo but is excluded from the UI milestone scope; notifications and Live Activities stay in.
 
 ## 2. Open questions and their status
 
@@ -48,7 +49,7 @@ This file wins over every other document when they disagree. Agents: do not reli
 
 ## 3. Risks
 
-1) **R1 App Group sharing under Sideloadly** (widgets reading the app's database). Mitigation: M0 spike; fallback via server snapshot (`08-widgets-notifications.md` §6).
+1) **R1 App Group sharing under Sideloadly** — ✔ CONFIRMED 2026-11-26: the signed provisioning profile granted **zero** app groups (verified on-device via `ProvisioningInfo`); no renamed group exists. Free signing cannot share containers. Resolution: widgets on hold per D27; fallback path remains `08-widgets-notifications.md` §6 if free signing stays; paid account restores the original design.
 2) **R2 UI cannot be compiled on Windows.** Every UI change needs a CI round-trip. Mitigation: maximise logic in `TandemCore` (testable locally), small views, strict API-availability discipline, fast CI.
 3) **R3 Free provisioning limits**: 7-day expiry, App ID quota, possible entitlement restrictions (time-sensitive notifications, Live Activities). Mitigation: verify in M0; the app must degrade gracefully without each of them; data always recoverable from the server/export.
 4) **R4 No push**: other devices update only when opened or on background refresh; Live Activity segment changes while suspended are limited. Mitigation: local scheduling on each device; design in `05-focus-pomodoro.md` §6.4.
