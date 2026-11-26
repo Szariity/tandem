@@ -5,6 +5,9 @@ import TandemCore
 
 struct HomeView: View {
     @Environment(MoneyStore.self) private var money
+    @Environment(PlanStore.self) private var plan
+    @Environment(FocusStore.self) private var focus
+    @Environment(TrainStore.self) private var train
     var goTo: (TDModule) -> Void
     var openSettings: () -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -14,6 +17,23 @@ struct HomeView: View {
         if h < 12 { return "Good morning" }
         if h < 17 { return "Good afternoon" }
         return "Good evening"
+    }
+
+    private func statusLine(_ m: TDModule) -> String {
+        switch m {
+        case .plan:
+            let today = TLocalDate.today()
+            let n = plan.items(on: today).count + plan.overdue(today: today).count
+            return n == 0 ? "nothing due" : "\(n) today"
+        case .focus:
+            let sec = focus.dayStats(1).first?.focusSec ?? 0
+            return focus.running ? "running" : (sec > 0 ? "\(sec / 60)m today" : "ready")
+        case .train:
+            let t = train.todayProgram()
+            return t.templateID == nil ? "rest day" : t.name
+        default:
+            return ""
+        }
     }
 
     var body: some View {
@@ -65,14 +85,14 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    // module tiles
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: sizeClass == .regular ? 3 : 3), spacing: 12) {
+                    // module tiles — live status lines
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                         ForEach([TDModule.plan, .focus, .train]) { m in
                             Button { goTo(m) } label: {
                                 VStack(spacing: 8) {
                                     TDIconBadge(systemName: m.icon, color: m.accent, size: 44)
                                     Text(m.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text)
-                                    Text(m == .plan ? "next slice" : "later").font(.system(size: 11)).foregroundStyle(TDC.text3)
+                                    Text(statusLine(m)).font(.system(size: 11)).foregroundStyle(TDC.text3).lineLimit(1)
                                 }
                                 .frame(maxWidth: .infinity).padding(.vertical, 10)
                                 .tdCard()
