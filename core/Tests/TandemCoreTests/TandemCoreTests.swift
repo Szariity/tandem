@@ -5,4 +5,81 @@ final class TandemCoreTests: XCTestCase {
     func testVersionIsPresent() {
         XCTAssertFalse(TandemCore.version.isEmpty)
     }
+
+    // Spec worked example (03-finance.md §2.11): limit R7,000, spent R4,000 →
+    // remaining R3,000, pctUsed 57.1%.
+    func testBudgetWorkedExample() {
+        let cat = TDCategory(id: "c.household", name: "Household", kind: .expense,
+                             icon: "sofa.fill", colorKey: "q1", sortOrder: 1)
+        let m = TYearMonth(year: 2026, month: 11)
+        let budgets = [TDBudget(categoryID: cat.id, period: m.periodKey, limitMinor: 700_000)]
+        let txn = TDTransaction(id: "t1", type: .expense, amountMinor: 400_000,
+                                date: TLocalDate(year: 2026, month: 11, day: 10),
+                                categoryID: cat.id, accountID: "a1", payee: "x")
+        let lines = FinanceCalc.budgetLines(of: [txn], budgets: budgets, categories: [cat], month: m)
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines[0].spent, 400_000)
+        XCTAssertEqual(lines[0].remaining, 300_000)
+        XCTAssertEqual(lines[0].pctUsed, 400.0 / 700.0, accuracy: 0.0001)
+    }
+
+    func testMoneyFormat() {
+        XCTAssertEqual(TDMoney.zar(753_280), "R7,532.80")
+        XCTAssertEqual(TDMoney.zar(-41_230), "\u{2212}R412.30")
+        XCTAssertEqual(TDMoney.zarSigned(3_200_000), "+R32,000.00")
+        XCTAssertEqual(TDMoney.parseMinor("45.5"), 4_550)
+        XCTAssertEqual(TDMoney.parseMinor("45"), 4_500)
+        XCTAssertNil(TDMoney.parseMinor(""))
+        XCTAssertEqual(TDMoney.compact(110_000), "1.1k")
+        XCTAssertEqual(TDMoney.compact(18_000), "180")
+    }
+
+    func testTransfersExcludedFromTotals() {
+        let m = TYearMonth(year: 2026, month: 11)
+        let txns = [
+            TDTransaction(id: "e", type: .expense, amountMinor: 10_000,
+                          date: TLocalDate(year: 2026, month: 11, day: 3), accountID: "a"),
+            TDTransaction(id: "i", type: .income, amountMinor: 50_000,
+                          date: TLocalDate(year: 2026, month: 11, day: 4), accountID: "a"),
+            TDTransaction(id: "t", type: .transfer, amountMinor: 200_000,
+                          date: TLocalDate(year: 2026, month: 11, day: 5),
+                          accountID: "a", toAccountID: "b"),
+        ]
+        let s = FinanceCalc.summary(of: txns, month: m)
+        XCTAssertEqual(s.spent, 10_000)
+        XCTAssertEqual(s.income, 50_000)
+        XCTAssertEqual(s.net, 40_000)
+    }
+
+    func testBudgetedIncomeCarryNext() {
+        let m = TYearMonth(year: 2026, month: 11)
+        let txns = [
+            // Oct salary carried into Nov's budget
+            TDTransaction(id: "oct", type: .income, amountMinor: 3_200_000,
+                          date: TLocalDate(year: 2026, month: 10, day: 25),
+                          categoryID: "salary", accountID: "a", carryNext: true),
+            // Nov salary carried into Dec's budget — excluded from Nov budgeted income
+            TDTransaction(id: "nov", type: .income, amountMinor: 3_200_000,
+                          date: TLocalDate(year: 2026, month: 11, day: 25),
+                          categoryID: "salary", accountID: "a", carryNext: true),
+        ]
+        XCTAssertEqual(FinanceCalc.budgetedIncome(of: txns, month: m), 3_200_000)
+        // income(M) still counts both-month income normally for Nov = 32,000
+        XCTAssertEqual(FinanceCalc.summary(of: txns, month: m).income, 3_200_000)
+    }
+
+    func testSuggest() {
+        XCTAssertEqual(TDSuggest.expenseCategory(for: "CHECKERS Sixty60"), TDDemo.ns + ".cat.groceries")
+        XCTAssertEqual(TDSuggest.expenseCategory(for: "Vida e Caffè"), TDDemo.ns + ".cat.eatingout")
+        XCTAssertNil(TDSuggest.expenseCategory(for: "xyzzy"))
+    }
+
+    func testDemoSeedProducesData() {
+        let d = TDDemo.seed(today: TLocalDate(year: 2026, month: 11, day: 26))
+        XCTAssertGreaterThan(d.transactions.count, 20)
+        XCTAssertFalse(d.categories.isEmpty)
+        let s = FinanceCalc.summary(of: d.transactions, month: TYearMonth(year: 2026, month: 11))
+        XCTAssertEqual(s.income, 3_200_000)
+        XCTAssertGreaterThan(s.spent, 0)
+    }
 }

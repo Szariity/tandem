@@ -4,42 +4,28 @@ import UserNotifications
 @main
 struct TandemApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var moneyStore = MoneyStore()
+    @State private var toastBus = ToastBus()
+    @AppStorage("td_theme") private var theme = "system"
 
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            RootView()
+                .environment(moneyStore)
+                .environment(toastBus)
+                .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+        }
     }
 }
 
+/// Notification plumbing kept minimal — bill/reminder scheduling lands with its module.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    static let timerCategory = "M0_TIMER"
-    static let incrementAction = "M0_INCREMENT"
-
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        let center = UNUserNotificationCenter.current()
-        center.delegate = self
-        center.setNotificationCategories([
-            UNNotificationCategory(
-                identifier: Self.timerCategory,
-                actions: [
-                    UNNotificationAction(identifier: Self.incrementAction, title: "Increment counter")
-                ],
-                intentIdentifiers: [],
-                options: []
-            )
-        ])
+        UNUserNotificationCenter.current().delegate = self
         return true
-    }
-
-    // Notification action tapped (app backgrounded/closed): increments the shared counter.
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard response.actionIdentifier == Self.incrementAction else { return }
-        _ = try? CounterStore().increment()
     }
 
     // Show banners while the app is in the foreground too.

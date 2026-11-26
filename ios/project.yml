@@ -6,6 +6,8 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     exactVersion: "7.5.0"
+  TandemCore:
+    path: ../core
 targets:
   Tandem:
     type: application
@@ -18,10 +20,11 @@ targets:
       properties:
         CFBundleName: Tandem
         CFBundleDisplayName: Tandem
-        CFBundleShortVersionString: "0.0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "2"
         UILaunchScreen_Generation: true
         NSSupportsLiveActivities: true
+        NSFaceIDUsageDescription: "Unlock Tandem Money"
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:
@@ -40,6 +43,8 @@ targets:
     dependencies:
       - package: GRDB
         product: GRDB
+      - package: TandemCore
+        product: TandemCore
       - target: TandemWidgets
         embed: true
   TandemWidgets:

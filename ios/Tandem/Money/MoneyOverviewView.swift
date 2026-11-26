@@ -1,0 +1,244 @@
+import SwiftUI
+import TandemCore
+
+struct MoneyOverviewView: View {
+    @Environment(MoneyStore.self) private var store
+    var goToTransactions: (Int?) -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var columns: [GridItem] {
+        sizeClass == .regular ? [GridItem(.flexible()), GridItem(.flexible())] : [GridItem(.flexible())]
+    }
+
+    var body: some View {
+        @Bindable var store = store
+        ScrollView {
+            VStack(spacing: 12) {
+                MonthSelector(month: $store.month)
+
+                LazyVGrid(columns: columns, spacing: 12) {
+                    summaryCard
+                    budgetCard
+                    dailyCalendar.gridCellColumns(sizeClass == .regular ? 2 : 1)
+                    topCategoriesCard
+                    upcomingCard
+                }
+                .padding(.horizontal, sizeClass == .regular ? 28 : 20)
+                .padding(.bottom, 110)
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    // MARK: summary card
+
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                MicroLabel(text: "Spent in \(store.month.label)")
+                Spacer()
+                if let p = store.pace {
+                    Text(p == .under ? "Under pace" : p == .onTrack ? "On track" : "Over pace")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(p == .over ? TDC.negative : p == .onTrack ? TDC.warning : TDC.positive)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background((p == .over ? TDC.negative : p == .onTrack ? TDC.warning : TDC.positive).opacity(0.15))
+                        .clipShape(Capsule())
+                }
+            }
+            NumText(text: TDMoney.zar(store.summary.spent), size: 34)
+
+            HStack(spacing: 0) {
+                summaryStat(TDMoney.zarSigned(store.summary.income), "income", TDC.positive)
+                summaryStat(TDMoney.zarSigned(store.summary.net, positivePrefix: "+"), "net", TDC.text)
+                let diff = store.vsLastMonth
+                summaryStat(
+                    diff == 0 ? "same" : diff < 0 ? "\(TDMoney.zar(-diff)) less" : "\(TDMoney.zar(diff)) more",
+                    "vs \(store.month.previous.label.components(separatedBy: " ").first ?? "last month") to date",
+                    diff <= 0 ? TDC.positive : TDC.negative)
+            }
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    private func summaryStat(_ value: String, _ label: String, _ color: Color) -> some View {
+        VStack(spacing: 2) {
+            NumText(text: value, size: 16, color: color)
+            Text(label).font(.system(size: 11)).foregroundStyle(TDC.text3).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: budget card
+
+    private var budgetCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                MicroLabel(text: "Budgets")
+                Spacer()
+                if let a = store.allowance {
+                    Text("\(a.daysLeft) days left").font(.system(size: 13)).foregroundStyle(TDC.text2)
+                }
+            }
+            let total = store.totalBudget
+            let spentB = store.totalSpentBudgeted
+            TDBar(progress: total > 0 ? Double(spentB) / Double(total) : 0, height: 12)
+            HStack {
+                HStack(spacing: 4) {
+                    NumText(text: TDMoney.zar(max(0, total - spentB)), size: 20)
+                    Text("left").font(.system(size: 13)).foregroundStyle(TDC.text3)
+                }
+                Spacer()
+                if let a = store.allowance {
+                    HStack(spacing: 4) {
+                        NumText(text: TDMoney.zarCompactWhole(a.minor), size: 15)
+                        Text("/day").font(.system(size: 13)).foregroundStyle(TDC.text3)
+                    }
+                }
+            }
+            Text("of \(TDMoney.zarCompactWhole(total)) across \(store.budgetLines.count) categories")
+                .font(.system(size: 13)).foregroundStyle(TDC.text2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    // MARK: daily spending calendar
+
+    private var dailyCalendar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                MicroLabel(text: "Daily spend")
+                Spacer()
+                Text("tap a day → transactions").font(.system(size: 12)).foregroundStyle(TDC.text3)
+            }
+            CalendarGrid(
+                month: store.month,
+                spentByDay: store.summary.spentByDay,
+                incomeDays: store.summary.incomeDays,
+                onTap: { day in goToTransactions(day) }
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    // MARK: top categories
+
+    private var topCategoriesCard: some View {
+        let top = Array(store.categorySpends.prefix(5))
+        return VStack(alignment: .leading, spacing: 4) {
+            MicroLabel(text: "Top categories")
+            if top.isEmpty {
+                Text("No spending yet this month").font(.system(size: 13)).foregroundStyle(TDC.text3).padding(.vertical, 8)
+            }
+            ForEach(top, id: \.category.id) { cs in
+                HStack(spacing: 10) {
+                    TDIconBadge(systemName: cs.category.icon, color: TDC.key(cs.category.colorKey), size: 30)
+                    Text(cs.category.name).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
+                    Spacer()
+                    Text("\(TDMoney.zar(cs.amount)) · \(Int((cs.share * 100).rounded()))%")
+                        .font(.system(size: 12.5)).foregroundStyle(TDC.text2)
+                }
+                .padding(.vertical, 6)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    // MARK: upcoming
+
+    private var upcomingCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            MicroLabel(text: "Upcoming")
+            ForEach(store.upcomingSoon.prefix(3)) { up in
+                HStack(spacing: 10) {
+                    Text(up.name).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
+                    Spacer()
+                    Text("\(up.date.shortLabel()) · \(TDMoney.zarCompactWhole(up.amountMinor))")
+                        .font(.system(size: 12.5)).foregroundStyle(TDC.text2)
+                    Button("Mark paid") { store.markPaid(up) }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(TDC.money)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(TDC.money.opacity(0.15))
+                        .clipShape(Capsule())
+                }
+                .padding(.vertical, 6)
+            }
+            if store.upcomingSoon.isEmpty {
+                Text("Nothing scheduled").font(.system(size: 13)).foregroundStyle(TDC.text3).padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+}
+
+// MARK: - Calendar grid (mockup .mcal)
+
+struct CalendarGrid: View {
+    let month: TYearMonth
+    let spentByDay: [Int: Int64]
+    let incomeDays: Set<Int>
+    var onTap: (Int) -> Void
+
+    private let cols = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
+    private let heads = ["M", "T", "W", "T", "F", "S", "S"]
+
+    var body: some View {
+        let dim = month.daysInMonth()
+        let lead = month.firstWeekdayMondayStart() - 1
+        let today = TLocalDate.today()
+        let maxDay = spentByDay.values.max() ?? 0
+
+        LazyVGrid(columns: cols, spacing: 5) {
+            ForEach(heads.indices, id: \.self) { i in
+                Text(heads[i]).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(TDC.text3)
+            }
+            ForEach(0..<lead, id: \.self) { _ in Color.clear.aspectRatio(0.85, contentMode: .fit) }
+            ForEach(1...dim, id: \.self) { d in
+                let isFuture = month == today.yearMonth ? d > today.day : month > today.yearMonth
+                Button { onTap(d) } label: {
+                    cell(day: d, max: maxDay, future: isFuture, today: month == today.yearMonth && d == today.day)
+                }
+                .buttonStyle(.plain)
+                .disabled(isFuture)
+            }
+        }
+    }
+
+    private func cell(day: Int, max: Int64, future: Bool, today: Bool) -> some View {
+        let spent = spentByDay[day] ?? 0
+        let hasIncome = incomeDays.contains(day)
+        // 4-step intensity vs month max
+        let level: Double = spent == 0 ? 0 : spent <= max / 4 ? 0.12 : spent <= max / 2 ? 0.22 : 0.34
+
+        return ZStack {
+            RoundedRectangle(cornerRadius: 9)
+                .fill(spent > 0 ? TDC.money.opacity(level) : .clear)
+            RoundedRectangle(cornerRadius: 9)
+                .stroke(today ? TDC.money : .clear, lineWidth: 1.5)
+            VStack(spacing: 0) {
+                HStack(spacing: 2) {
+                    Text("\(day)").font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(future ? TDC.text3.opacity(0.5) : TDC.text2)
+                    if hasIncome {
+                        Image(systemName: "arrow.up").font(.system(size: 6, weight: .black))
+                            .foregroundStyle(TDC.positive)
+                    }
+                }
+                if spent > 0 {
+                    Text(TDMoney.compact(spent))
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(TDC.money)
+                }
+            }
+        }
+        .aspectRatio(0.85, contentMode: .fit)
+        .opacity(future ? 0.45 : 1)
+    }
+}
