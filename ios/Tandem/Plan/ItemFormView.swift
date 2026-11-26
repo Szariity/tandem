@@ -88,7 +88,7 @@ struct ItemFormView: View {
                                 .padding(.leading, 28)
                         }
                     }
-                    .padding(16).tdCard()
+                    .tdCard()
 
                     VStack(alignment: .leading, spacing: 10) {
                         Toggle(isOn: $hasSched) {
@@ -116,7 +116,7 @@ struct ItemFormView: View {
                             }
                         }
                     }
-                    .padding(16).tdCard()
+                    .tdCard()
 
                     // project
                     VStack(alignment: .leading, spacing: 10) {
@@ -142,7 +142,7 @@ struct ItemFormView: View {
                     TextField("Notes", text: $notes, axis: .vertical)
                         .font(.system(size: 14)).foregroundStyle(TDC.text)
                         .lineLimit(3...6)
-                        .padding(16).tdCard()
+                        .tdCard()
                 }
                 .padding(.horizontal, 20).padding(.bottom, 40)
             }

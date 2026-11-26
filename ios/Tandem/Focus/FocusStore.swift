@@ -21,11 +21,13 @@ import TandemCore
 
     var session: Session? {
         didSet {
-            if session == nil { ticker?.invalidate(); ticker = nil }
+            if session == nil { ticker?.invalidate(); ticker = nil; showTimer = false }
             else if oldValue == nil { armTicker() }
         }
     }
     var profile = TDFocusProfile()
+    /// Full-screen timer visibility — owned here so the session survives leaving the screen.
+    var showTimer = false
 
     private(set) var repo: FocusRepository?
     private var ticker: Timer?
@@ -44,7 +46,10 @@ import TandemCore
     }
 
     var running: Bool { session != nil }
-    var currentSegment: TDSegment? { session.map { $0.plan[$0.segmentIndex] } }
+    var currentSegment: TDSegment? {
+        guard let s = session, s.segmentIndex < s.plan.count else { return nil }
+        return s.plan[s.segmentIndex]
+    }
     var paused: Bool { session?.pausedAt != nil }
 
     // MARK: start / plan
@@ -63,6 +68,7 @@ import TandemCore
     }
 
     func start(budgetMin: Int, title: String, itemID: String? = nil, projectID: String? = nil) {
+        guard session == nil else { return }   // a running session is never replaced — stop it first
         let B = min(480, max(10, budgetMin))
         let plan = FocusEngine.planSession(budgetMin: B, profile: profile)
         let now = Date()

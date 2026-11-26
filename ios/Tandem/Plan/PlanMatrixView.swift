@@ -2,124 +2,136 @@ import SwiftUI
 import TandemCore
 
 /// Plan → Matrix: 2×2 Eisenhower grid (04-planner §3.3).
-/// Overhauled: scope lives in the header row, cells fill the space cleanly.
+/// Rebuilt as a plain stack: fixed-height header rows, then two rows that split
+/// ALL remaining height. (The old header contained a height-greedy spacer that
+/// swallowed half the screen.)
 struct PlanMatrixView: View {
     @Environment(PlanStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     var openForm: (ItemFormRequest) -> Void
     @State private var scope: PlanStore.PlanScope = .all
     @State private var dropTarget: TDDQuadrant? = nil
+    private let axisW: CGFloat = 20
 
     var body: some View {
         let today = TLocalDate.today()
         let list = store.scope(scope, today: today)
-        VStack(spacing: 6) {
-            // scope — compact dropdown, less chrome than a chip row
-            HStack {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
                 TDMenuChip(options: PlanStore.PlanScope.allCases, label: { $0.rawValue },
                            selection: $scope, accent: TDC.plan)
-                Spacer()
+                Text("Hold and drag a task to move it")
+                    .font(.system(size: 12)).foregroundStyle(TDC.text3)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 20)
+            .frame(height: 38)
 
-            // column headers tight to the grid
             HStack(spacing: 10) {
-                Color.clear.frame(width: 16)
-                Text("URGENT").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
-                    .frame(maxWidth: .infinity)
-                Text("NOT URGENT").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
-                    .frame(maxWidth: .infinity)
+                Spacer().frame(width: axisW, height: 1)
+                Text("URGENT").frame(maxWidth: .infinity)
+                Text("NOT URGENT").frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 16).padding(.top, 4)
+            .font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(TDC.text3)
+            .frame(height: 16)
 
-            GeometryReader { geo in
-                let h = max(160, (geo.size.height - 10) / 2)
-                VStack(spacing: 10) {
-                    matrixRow(label: "IMPORTANT", quads: [.q1, .q2], items: list, today: today, height: h)
-                    matrixRow(label: "NOT\nIMPORTANT", quads: [.q3, .q4], items: list, today: today, height: h)
-                }
-                .padding(.horizontal, 16)
-            }
+            row("IMPORTANT", [.q1, .q2], list, today)
+            row("NOT IMPORTANT", [.q3, .q4], list, today)
         }
-        .padding(.bottom, 96)
+        .padding(.horizontal, 16)
+        .padding(.top, 2)
+        .padding(.bottom, sizeClass == .compact ? 96 : 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func matrixRow(label: String, quads: [TDDQuadrant], items: [TDItem], today: TLocalDate, height: CGFloat) -> some View {
+    private func row(_ label: String, _ quads: [TDDQuadrant], _ items: [TDItem], _ today: TLocalDate) -> some View {
         HStack(spacing: 10) {
-            Text(label).font(.system(size: 9, weight: .bold)).foregroundStyle(TDC.text3)
-                .multilineTextAlignment(.center)
-                .rotationEffect(.degrees(-90)).fixedSize()
-                .frame(width: 16, height: 16)
+            Text(label).font(.system(size: 10, weight: .bold)).tracking(0.6).foregroundStyle(TDC.text3)
+                .fixedSize()
+                .rotationEffect(.degrees(-90))
+                .frame(width: axisW)
             ForEach(quads, id: \.self) { q in
-                quadrantCell(q, items: items, today: today)
-                    .frame(maxWidth: .infinity).frame(height: height)
+                cell(q, items.filter { store.quadrant($0, today: today) == q })
             }
         }
+        .frame(maxHeight: .infinity)
     }
 
-    private func quadrantCell(_ q: TDDQuadrant, items: [TDItem], today: TLocalDate) -> some View {
+    private func cell(_ q: TDDQuadrant, _ mine: [TDItem]) -> some View {
         let color = qColor(q)
-        let mine = items.filter { store.quadrant($0, today: today) == q }
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(qName(q)).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
-                Text("\(mine.count)").font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.text3)
+        let hot = dropTarget == q
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(qName(q)).font(.system(size: 17, weight: .bold)).foregroundStyle(color)
+                Text("\(mine.count)").font(.system(size: 12, weight: .bold)).foregroundStyle(TDC.text2)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(TDC.surface2, in: Capsule())
+                Text(qHint(q)).font(.system(size: 11)).foregroundStyle(TDC.text3).lineLimit(1)
                 Spacer(minLength: 0)
                 Button { openForm(ItemFormRequest(quadrant: q)) } label: {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(color)
-                        .padding(6)
+                    Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+                        .frame(width: 30, height: 30)
+                        .background(color.opacity(0.16), in: Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tdPressable)
             }
-            Text(qHint(q)).font(.system(size: 9)).foregroundStyle(TDC.text3)
-
             ScrollView {
-                VStack(spacing: 5) {
-                    ForEach(mine) { i in taskChip(i, color: color) }
+                VStack(spacing: 6) {
+                    ForEach(mine) { chip($0, color) }
+                    if mine.isEmpty {
+                        Text("Drop a task here").font(.system(size: 12)).foregroundStyle(TDC.text3)
+                            .frame(maxWidth: .infinity).padding(.top, 18)
+                    }
                 }
             }
+            .scrollIndicators(.hidden)
         }
-        .padding(12)
-        .background(color.opacity(dropTarget == q ? 0.20 : 0.10))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14)
-            .stroke(color.opacity(dropTarget == q ? 0.6 : 0.22), lineWidth: dropTarget == q ? 2 : 1))
-        .scaleEffect(dropTarget == q ? 1.02 : 1)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .tdGlass(radius: 22, tint: color.opacity(hot ? 0.42 : 0.16))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .stroke(color.opacity(hot ? 0.9 : 0), lineWidth: 2))
         .animation(.spring(duration: 0.2), value: dropTarget)
         .dropDestination(for: String.self) { ids, _ in
             guard let id = ids.first, let item = store.items.first(where: { $0.id == id }) else { return false }
             store.moveToQuadrant(item, q, today: TLocalDate.today())
             return true
-        } isTargeted: { targeted in
-            dropTarget = targeted ? q : nil
-        }
+        } isTargeted: { dropTarget = $0 ? q : (dropTarget == q ? nil : dropTarget) }
     }
 
-    private func taskChip(_ i: TDItem, color: Color) -> some View {
-        HStack(spacing: 7) {
+    private func chip(_ i: TDItem, _ color: Color) -> some View {
+        let today = TLocalDate.today()
+        return HStack(spacing: 9) {
             Button { store.complete(i) } label: {
-                Image(systemName: "circle").font(.system(size: 14)).foregroundStyle(color)
-                    .padding(4)
+                Image(systemName: "circle").font(.system(size: 18)).foregroundStyle(color)
             }
             .buttonStyle(.plain)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(i.title).font(.system(size: 12, weight: .medium)).foregroundStyle(TDC.text).lineLimit(2)
-                if let d = i.dueDate {
-                    Text(d < TLocalDate.today() ? "overdue" : d.shortLabel())
-                        .font(.system(size: 9)).foregroundStyle(d < TLocalDate.today() ? TDC.q1 : TDC.text3)
+            Button { openForm(ItemFormRequest(editing: i)) } label: {
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(i.title).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                        if let d = i.dueDate ?? i.scheduledDate {
+                            Text(d < today ? "overdue · \(d.shortLabel())" : d == today ? "today" : d.shortLabel())
+                                .font(.system(size: 11, weight: d < today ? .semibold : .regular))
+                                .foregroundStyle(d < today ? TDC.q1 : TDC.text3)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if let p = store.project(i.projectID) {
+                        Text(p.name).font(.system(size: 10, weight: .semibold)).foregroundStyle(TDC.text3)
+                    }
                 }
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
-            if let p = store.project(i.projectID) {
-                Circle().fill(projColor(p)).frame(width: 6, height: 6)
-            }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 9).padding(.vertical, 8)
-        .background(TDC.surfaceFill)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 10).padding(.vertical, 9)
+        .background(TDC.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contextMenu {
             ForEach([TDDQuadrant.q1, .q2, .q3, .q4], id: \.self) { q in
-                Button("Move to \(qName(q))") { store.moveToQuadrant(i, q, today: TLocalDate.today()) }
+                Button("Move to \(qName(q))") { store.moveToQuadrant(i, q, today: today) }
             }
             Button("Edit…") { openForm(ItemFormRequest(editing: i)) }
             Button("Delete", role: .destructive) { store.delete(i) }
@@ -134,18 +146,11 @@ struct PlanMatrixView: View {
         switch q {
         case .q1: "Do it today"
         case .q2: "Give it a time"
-        case .q3: "Fast — batch or delegate"
+        case .q3: "Batch or delegate"
         case .q4: "If there's spare time"
         }
     }
     private func qColor(_ q: TDDQuadrant) -> Color {
         switch q { case .q1: TDC.q1; case .q2: TDC.q2; case .q3: TDC.q3; case .q4: TDC.q4 }
-    }
-    private func projColor(_ p: TDProject) -> Color {
-        switch p.color {
-        case "money": TDC.money; case "warning": TDC.warning
-        case "focus": TDC.focus; case "train": TDC.train
-        default: TDC.info
-        }
     }
 }

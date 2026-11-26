@@ -11,6 +11,7 @@ final class TrainRepository {
         guard let db = try? TandemDatabase() else { return nil }
         let r = TrainRepository(db: db)
         try? r.seedIfNeeded()
+        try? r.topUpSeed()
         return r
     }
 
@@ -91,6 +92,43 @@ final class TrainRepository {
             try d.execute(sql: "UPDATE ladder_state SET target = (SELECT lo FROM exercise WHERE exercise.ladder_id = ladder_state.id AND exercise.rung = ladder_state.rung)")
         }
         setKV("gym_seeded", "1")
+    }
+
+    /// Adds seed ladders that shipped after this install was first seeded. Idempotent:
+    /// only ladders whose ID is missing are inserted, so user progress is never touched.
+    func topUpSeed() throws {
+        let g = TDGymSeed.seed()
+        let have = Set((try? db.read { d in try String.fetchAll(d, sql: "SELECT id FROM ladder") }) ?? [])
+        let missing = g.ladders.filter { !have.contains($0.id) }
+        guard !missing.isEmpty else { return }
+        try db.write { d in
+            let now = TandemDatabase.now()
+            for l in missing {
+                let rungs = g.exercises.filter { $0.ladderID == l.id }
+                let sec = try? JSONEncoder().encode(l.secondaryAreas.map(\.rawValue))
+                try d.execute(sql: """
+                    INSERT INTO ladder (id, created_at, updated_at, name, area, secondary_areas, default_rung, adaptive, is_seed, archived, sort_order)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+                    """, arguments: [l.id, now, now, l.name, l.area.rawValue,
+                                     String(data: sec ?? Data(), encoding: .utf8) ?? "[]",
+                                     l.defaultRung, l.area == .mobility ? 0 : 1, l.sortOrder])
+                let lo = rungs.first(where: { $0.rung == l.defaultRung })?.lo ?? 8
+                try d.execute(sql: """
+                    INSERT OR IGNORE INTO ladder_state (id, created_at, updated_at, rung, sets, target, hi_bonus, easy_streak, struggle_streak, top_streak, locked, suppress_until_sessions)
+                    VALUES (?, ?, ?, ?, 3, ?, 0, 0, 0, 0, 0, 0)
+                    """, arguments: [l.id, now, now, l.defaultRung, lo])
+                for e in rungs {
+                    let eq = try? JSONEncoder().encode(e.equipment)
+                    let cues = try? JSONEncoder().encode(e.cues)
+                    try d.execute(sql: """
+                        INSERT OR IGNORE INTO exercise (id, created_at, updated_at, ladder_id, rung, name, mode, lo, hi, equipment, cues, glyph)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'figure.strengthtraining.traditional')
+                        """, arguments: [e.id, now, now, e.ladderID, e.rung, e.name, e.mode.rawValue, e.lo, e.hi,
+                                         String(data: eq ?? Data(), encoding: .utf8) ?? "[]",
+                                         String(data: cues ?? Data(), encoding: .utf8) ?? "[]"])
+                }
+            }
+        }
     }
 
     // MARK: load

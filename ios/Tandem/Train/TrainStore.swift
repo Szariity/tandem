@@ -71,7 +71,8 @@ import TandemCore
         }
     }
 
-    func generate(area: TDArea, minutes: Int) -> [GymEngine.Slot] {
+    /// `area == nil` → full-body session.
+    func generate(area: TDArea?, minutes: Int) -> [GymEngine.Slot] {
         GymEngine.generateWorkout(area: area, minutes: minutes, ladders: ladders,
                                   rungsOf: { self.rungs(of: $0) }, states: states,
                                   equipment: equipment,
@@ -109,6 +110,14 @@ import TandemCore
     }
 
     var session: LiveSession?
+    /// Set when a workout is started from outside Train (Home) — Train opens the player on appear.
+    var wantsPlayer = false
+
+    /// Session length estimate, rounded to 5 minutes.
+    static func estMinutes(_ slots: [GymEngine.Slot]) -> Int {
+        let sec = slots.reduce(0.0) { $0 + GymEngine.slotSeconds($1) }
+        return max(5, Int((sec / 60 / 5).rounded()) * 5)
+    }
 
     func start(title: String, source: String, templateID: String?, slots: [GymEngine.Slot]) {
         session = LiveSession(title: title, source: source, templateID: templateID,

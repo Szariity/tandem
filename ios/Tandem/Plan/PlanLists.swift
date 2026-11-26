@@ -6,6 +6,7 @@ import TandemCore
 struct PlanInboxView: View {
     @Environment(PlanStore.self) private var store
     var openForm: (ItemFormRequest) -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var quickAdd = ""
     @State private var smart: Smart = .inbox
 
@@ -58,10 +59,8 @@ struct PlanInboxView: View {
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(TDC.hairline, lineWidth: 1))
-            .padding(.horizontal, 14).padding(.bottom, 128)
+            .tdGlass(radius: 14)
+            .padding(.horizontal, 14).padding(.bottom, sizeClass == .compact ? 100 : 14)
         }
     }
 
@@ -114,161 +113,6 @@ struct PlanInboxView: View {
         guard !title.isEmpty else { return }
         store.save(TDItem(id: UUID().uuidString, kind: .task, title: title, sortOrder: 100))
         quickAdd = ""
-    }
-}
-
-// MARK: - Calendar (04-planner §4.4)
-
-struct PlanCalendarView: View {
-    @Environment(PlanStore.self) private var store
-    var openForm: (ItemFormRequest) -> Void
-    @State private var month = TYearMonth.current()
-    @State private var selected = TLocalDate.today()
-    @State private var mode: Mode = .month
-
-    enum Mode: String, CaseIterable { case day = "Day", week = "Week", month = "Month", agenda = "Agenda" }
-
-    var body: some View {
-        VStack(spacing: 10) {
-            TDSeg(options: Mode.allCases, label: { $0.rawValue }, selection: $mode, activeColor: TDC.plan)
-                .padding(.horizontal, 20).padding(.top, 4)
-            switch mode {
-            case .month: monthBody
-            case .agenda: agendaBody(from: TLocalDate.today(), days: 30)
-            case .week: agendaBody(from: weekStart(selected), days: 7)
-            case .day: agendaBody(from: selected, days: 1)
-            }
-        }
-    }
-
-    private func weekStart(_ d: TLocalDate) -> TLocalDate { d.addDays(-(d.weekdayMon() - 1)) }
-
-    // month grid + day agenda below — grid flexes to fill ~55% of vertical space
-    private var monthBody: some View {
-        GeometryReader { geo in
-            let first = month.firstWeekdayMondayStart() // 1=Mon
-            let dim = month.daysInMonth()
-            let rows = (first - 1 + dim + 6) / 7
-            let cellH = max(72, (geo.size.height * 0.58 - 20 - CGFloat(rows - 1) * 5) / CGFloat(rows))
-            VStack(spacing: 8) {
-                HStack(spacing: 24) {
-                    Button { month = month.previous } label: {
-                        Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(TDC.plan).padding(10)
-                    }
-                    .buttonStyle(.plain)
-                    Text(month.label).font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
-                    Button { month = month.next } label: {
-                        Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(TDC.plan).padding(10)
-                    }
-                    .buttonStyle(.plain)
-                    Button { openForm(ItemFormRequest(date: selected)) } label: {
-                        Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(TDC.plan).padding(10)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .frame(maxWidth: .infinity)
-
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 5) {
-                    ForEach(["M", "T", "W", "T", "F", "S", "S"], id: \.self) {
-                        Text($0).font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
-                            .frame(height: 14)
-                    }
-                    ForEach(0..<(rows * 7), id: \.self) { c in
-                        if c < first - 1 || c >= first - 1 + dim {
-                            Color.clear.frame(height: cellH)
-                        } else {
-                            let d = TLocalDate(year: month.year, month: month.month, day: c - first + 2)
-                            dayCell(d, height: cellH)
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-
-                Divider().overlay(TDC.hairline).padding(.vertical, 2)
-                agendaBody(from: selected, days: 1)
-            }
-        }
-    }
-
-    /// Day cell: number + as many item chips as fit the (dynamic) cell height + "+N more".
-    private func dayCell(_ d: TLocalDate, height: CGFloat) -> some View {
-        let items = store.items(on: d) + store.due(on: d).filter { $0.scheduledDate != d }
-        let isToday = d == TLocalDate.today()
-        let maxItems = max(2, Int((height - 28) / 12))
-        return Button { selected = d } label: {
-            VStack(spacing: 2) {
-                Text("\(d.day)").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(d == selected ? .white : isToday ? TDC.plan : TDC.text)
-                    .frame(width: 24, height: 24)
-                    .background(d == selected ? TDC.plan : .clear, in: Circle())
-                ForEach(items.prefix(maxItems)) { i in
-                    Text(i.title)
-                        .font(.system(size: 7.5, weight: .medium))
-                        .foregroundStyle(i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 3).padding(.vertical, 1)
-                        .background((i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2).opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                }
-                if items.count > maxItems {
-                    Text("+\(items.count - maxItems) more").font(.system(size: 8, weight: .semibold)).foregroundStyle(TDC.text3)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(height: height, alignment: .top)
-            .padding(.horizontal, 2)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func agendaBody(from: TLocalDate, days: Int) -> some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(0..<days, id: \.self) { k in
-                    let d = from.addDays(k)
-                    let rows = (store.items(on: d) + store.due(on: d).filter { $0.scheduledDate != d })
-                    if !rows.isEmpty {
-                        dayHeader(d)
-                        ForEach(rows) { i in calRow(i) }
-                    } else if days == 1 {
-                        Text("Nothing scheduled").font(.system(size: 13)).foregroundStyle(TDC.text3)
-                            .frame(maxWidth: .infinity).padding(.top, 30)
-                    }
-                }
-            }
-            .padding(.bottom, 130)
-        }
-    }
-
-    private func dayHeader(_ d: TLocalDate) -> some View {
-        HStack {
-            Text(d == TLocalDate.today() ? "Today" : "\(d.weekdayLabel()) \(d.day) \(d.yearMonth.label.prefix(3))")
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(TDC.text2)
-            Spacer()
-        }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
-    }
-
-    private func calRow(_ i: TDItem) -> some View {
-        Button { openForm(ItemFormRequest(editing: i)) } label: {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2).fill(i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2)
-                    .frame(width: 3, height: 26)
-                Text(i.title).font(.system(size: 13, weight: .medium)).foregroundStyle(TDC.text).lineLimit(1)
-                Spacer(minLength: 0)
-                Text(i.startTime ?? (i.dueDate != nil ? "due" : ""))
-                    .font(.system(size: 11)).foregroundStyle(TDC.text3)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(TDC.surfaceFill)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .padding(.horizontal, 20).padding(.vertical, 2)
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -373,6 +217,5 @@ struct ProjectDetailView: View {
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 40)
             }
         }
-        .background(TDAmbient(module: .plan))
     }
 }

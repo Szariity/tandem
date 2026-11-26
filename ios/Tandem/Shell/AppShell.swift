@@ -9,40 +9,51 @@ final class NavBus {
     func consume(_ m: TDModule) -> String? { links.removeValue(forKey: m) }
 }
 
-/// Root: compact → floating tab bar; regular → sidebar layout (D18).
+/// Root: compact → floating tab bar; regular → floating glass sidebar (D18).
 struct RootView: View {
     @Environment(MoneyStore.self) private var money
     @Environment(PlanStore.self) private var plan
     @Environment(TrainStore.self) private var train
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(FocusStore.self) private var focus
     @Environment(NavBus.self) private var navBus
+    @Environment(ToastBus.self) private var toast
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var module: TDModule = .home
     @State private var form: FormRequest? = nil
     @State private var itemForm: ItemFormRequest? = nil
     @State private var showCapture = false
-    @State private var railMode = false          // iPad: sidebar collapsed to icon rail
-    @State private var dragWidth: CGFloat? = nil // live sidebar width while dragging
-    private let railW: CGFloat = 84
-    private let fullW: CGFloat = 258
-    @Environment(ToastBus.self) private var toast
+
+    // sidebar: committed state + live width while a finger is on it
+    @AppStorage("td_sidebar_open") private var sidebarOpen = false
+    @State private var dragW: CGFloat? = nil
+    @State private var dragStartW: CGFloat = 0
+    private let railW: CGFloat = 76
+    private let fullW: CGFloat = 264
+    private let iconW: CGFloat = 46
+    private let sidePad: CGFloat = 15
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if sizeClass == .regular {
-                padLayout
-            } else {
-                phoneLayout
-            }
+        ZStack {
+            // one ambient for the whole app — every glass surface refracts this
+            TDAmbient(module: module)
+                .animation(.easeInOut(duration: 0.45), value: module)
 
-            // toast overlay
+            if sizeClass == .regular { padLayout } else { phoneLayout }
+
             VStack {
                 Spacer()
-                ToastView()
-                    .padding(.bottom, sizeClass == .compact ? 100 : 28)
+                ToastView().padding(.bottom, sizeClass == .compact ? 100 : 28)
             }
             .animation(.spring(duration: 0.3), value: toast.message != nil)
         }
+        .overlay(alignment: .topTrailing) {
+            if focus.running && !focus.showTimer {
+                FocusMiniPill().padding(.trailing, 16).padding(.top, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.3), value: focus.running)
         .sheet(item: $form) { req in
             TransactionFormView(request: req)
                 .presentationDetents([.large])
@@ -50,6 +61,9 @@ struct RootView: View {
         }
         .sheet(item: $itemForm) { req in
             ItemFormView(request: req) { plan.save($0) }
+        }
+        .fullScreenCover(isPresented: Binding(get: { focus.showTimer }, set: { focus.showTimer = $0 })) {
+            FocusTimerView()
         }
         .confirmationDialog("Quick add", isPresented: $showCapture, titleVisibility: .visible) {
             Button("Task") { itemForm = ItemFormRequest(kind: .task) }
@@ -65,7 +79,7 @@ struct RootView: View {
         }
     }
 
-    // MARK: phone (compact) — floating capsule tab bar
+    // MARK: phone (compact) — floating glass tab bar
 
     private var phoneLayout: some View {
         ZStack(alignment: .bottom) {
@@ -81,10 +95,7 @@ struct RootView: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 62)
-            .background(.regularMaterial)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(TDC.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.28), radius: 16, y: 6)
+            .tdGlass(Capsule())
             .padding(.horizontal, 12)
             .padding(.bottom, 14)
         }
@@ -98,6 +109,7 @@ struct RootView: View {
             }
             .foregroundStyle(module == m ? m.accent : TDC.text3)
             .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.tdPressable)
     }
@@ -117,205 +129,175 @@ struct RootView: View {
         .buttonStyle(.tdPressable)
     }
 
-    // MARK: iPad (regular) — collapsible sidebar (icon rail ⇆ expanded)
+    // MARK: iPad (regular) — floating glass sidebar, width follows the finger
 
-    /// Sub-items shown in the expanded sidebar under the selected module.
+    /// Sub-items shown under the selected module once the sidebar is open.
     private let sidebarSubs: [TDModule: [String]] = [
         .plan: ["Today", "Matrix", "Inbox", "Calendar", "Projects"],
         .money: ["Overview", "Transactions", "Budgets", "Insights", "Accounts", "More"],
         .train: ["Today", "Library", "Program", "History"],
     ]
 
-    private var effectiveWidth: CGFloat { dragWidth ?? (railMode ? railW : fullW) }
+    private var sidebarWidth: CGFloat { dragW ?? (sidebarOpen ? fullW : railW) }
+    /// 0 = icon rail, 1 = fully open. Everything in the sidebar is a function of this.
+    private var openness: CGFloat { (sidebarWidth - railW) / (fullW - railW) }
+    private var innerW: CGFloat { sidebarWidth - sidePad * 2 }
 
     private var padLayout: some View {
         HStack(spacing: 0) {
             sidebar
-                .frame(width: effectiveWidth)
-                .clipped()
-                .animation(.spring(duration: 0.32), value: railMode)
-                .animation(.spring(duration: 0.32), value: dragWidth == nil)
             moduleContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private var sidebar: some View {
-        ZStack(alignment: .trailing) {
-            if effectiveWidth < 160 { railSidebar } else { fullSidebar }
-            // wide invisible drag handle on the trailing edge — drag is the only collapse affordance
-            Rectangle().fill(.clear).frame(width: 30)
-                .contentShape(Rectangle())
-                .gesture(sidebarDrag)
-        }
-        .background {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-            LinearGradient(colors: [TDC.brand2.opacity(0.14), TDC.brand1.opacity(0.05), Color.clear],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .overlay(alignment: .trailing) { TDC.hairline.frame(width: 1) }
-    }
-
-    private var sidebarDrag: some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { v in
-                let base = railMode ? railW : fullW
-                dragWidth = min(fullW, max(railW, base + v.translation.width))
+        let p = openness
+        return VStack(alignment: .leading, spacing: 8) {
+            // brand
+            HStack(spacing: 12) {
+                TDBrandMark(size: 40).frame(width: iconW)
+                Text("Tandem").font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
+                    .fixedSize().opacity(Double(p))
             }
-            .onEnded { v in
-                let base = railMode ? railW : fullW
-                // velocity-aware fling: fast left → collapse, fast right → expand
-                let projected = base + v.translation.width + v.velocity.width * 0.35
-                railMode = projected < (railW + fullW) / 2
-                dragWidth = nil
-            }
-    }
-
-    // MARK: rail (icons only)
-
-    private var railSidebar: some View {
-        VStack(spacing: 14) {
-            TDBrandMark(size: 34)
-                .padding(.top, 18).padding(.bottom, 4)
-
-            Button { showCapture = true } label: {
-                Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .clipShape(Circle())
-                    .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
-            }
-            .buttonStyle(.plain)
+            .frame(width: innerW, height: 48, alignment: .leading).clipped()
             .padding(.bottom, 6)
 
-            ForEach(TDModule.allCases) { m in
-                if m != .settings {
-                    railIcon(m)
-                }
-            }
-
-            Spacer()
-            railIcon(.settings)
-                .padding(.bottom, 20)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func railIcon(_ m: TDModule) -> some View {
-        Button {
-            if module == m && m != .settings { railMode.toggle() } else { module = m }
-        } label: {
-            Image(systemName: m.icon)
-                .font(.system(size: 19))
-                .foregroundStyle(module == m ? .white : TDC.text2)
-                .frame(width: 46, height: 46)
-                .background(
-                    module == m
-                        ? LinearGradient(colors: [m.gradient.0, m.gradient.1],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing)
-                        : LinearGradient(colors: [Color.clear, Color.clear],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadow(color: module == m ? m.accent.opacity(0.4) : .clear, radius: 8, y: 3)
-        }
-        .buttonStyle(.tdPressable)
-    }
-
-    // MARK: expanded (labels + sub-items)
-
-    private var fullSidebar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                TDBrandMark(size: 30)
-                Text("Tandem").font(.system(size: 19, weight: .bold)).foregroundStyle(TDC.text)
-                Spacer()
-            }
-            .padding(.horizontal, 10).padding(.bottom, 12)
-
+            // capture — circle on the rail, grows into a pill as the bar opens
             Button { showCapture = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                    Text("Capture").font(.system(size: 15, weight: .semibold))
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: iconW + (innerW - iconW) * p, height: iconW)
+                        .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                            .frame(width: iconW, height: iconW)
+                        Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
+                    }
+                    .foregroundStyle(.white)
                 }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity).frame(height: 46)
-                .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                           startPoint: .leading, endPoint: .trailing))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadow(color: TDC.brand2.opacity(0.4), radius: 10, y: 4)
+                .frame(width: innerW, height: iconW, alignment: .leading).clipped()
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tdPressable)
             .padding(.bottom, 10)
 
             ForEach(TDModule.allCases) { m in
                 if m != .settings {
-                    sidebarRow(m)
+                    sidebarRow(m, p: p)
                     if module == m, let subs = sidebarSubs[m] {
-                        ForEach(subs, id: \.self) { s in
-                            Button { navBus.go(m, s) } label: {
-                                HStack(spacing: 10) {
-                                    Circle().fill(m.accent.opacity(0.7)).frame(width: 5, height: 5)
-                                        .padding(.leading, 22)
-                                    Text(s).font(.system(size: 13.5, weight: .medium))
-                                        .foregroundStyle(TDC.text2)
-                                    Spacer()
-                                }
-                                .padding(.vertical, 7).padding(.horizontal, 10)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        subItems(m, subs, p: p)
                     }
                 }
             }
 
-            Spacer()
-            sidebarRow(.settings)
+            Spacer(minLength: 0)
+            sidebarRow(.settings, p: p)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 52).padding(.bottom, 20)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, sidePad)
+        .padding(.vertical, 16)
+        .frame(width: sidebarWidth, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .tdGlass(radius: 28)
+        .overlay(alignment: .trailing) {
+            // visible grabber + a generous invisible grab strip straddling the edge
+            ZStack {
+                Capsule().fill(TDC.text3.opacity(0.55)).frame(width: 4, height: 44)
+                Color.clear.frame(width: 34).contentShape(Rectangle())
+            }
+            .frame(maxHeight: .infinity)
+            .offset(x: 12)
+            .gesture(sidebarDrag)
+        }
+        .padding(.leading, 10).padding(.vertical, 10)
+        .simultaneousGesture(sidebarDrag)   // the whole bar is draggable, not just the edge
     }
 
-    private func sidebarRow(_ m: TDModule) -> some View {
-        Button { module = m } label: {
+    private func sidebarRow(_ m: TDModule, p: CGFloat) -> some View {
+        let on = module == m
+        return Button { module = m } label: {
             HStack(spacing: 12) {
-                // icon rides in a gradient badge when selected — same language as the rail/iPhone pills
                 Image(systemName: m.icon)
-                    .font(.system(size: 15))
-                    .foregroundStyle(module == m ? .white : TDC.text2)
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 19))
+                    .foregroundStyle(on ? .white : TDC.text2)
+                    .frame(width: iconW, height: iconW)
                     .background(
-                        module == m
-                            ? LinearGradient(colors: [m.gradient.0, m.gradient.1],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing)
-                            : LinearGradient(colors: [TDC.surface2, TDC.surface2],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                        LinearGradient(colors: on ? [m.gradient.0, m.gradient.1] : [.clear, .clear],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .shadow(color: on ? m.accent.opacity(0.45) : .clear, radius: 8, y: 3)
                 Text(m.label)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(module == m ? TDC.text : TDC.text2)
-                Spacer()
-                if module == m && sidebarSubs[m] != nil {
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(m.accent)
-                }
+                    .font(.system(size: 15, weight: on ? .semibold : .medium))
+                    .foregroundStyle(on ? TDC.text : TDC.text2)
+                    .fixedSize().opacity(Double(p))
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .background(module == m ? m.accent.opacity(0.14) : .clear)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(width: innerW, height: iconW, alignment: .leading)
+            .background(m.accent.opacity(on ? 0.13 * Double(p) : 0),
+                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .clipped()
+            .contentShape(Rectangle())
         }
         .buttonStyle(.tdPressable)
+    }
+
+    /// Sub-items unfold in step with the drag — height and opacity are both driven by `p`.
+    private func subItems(_ m: TDModule, _ subs: [String], p: CGFloat) -> some View {
+        let rowH: CGFloat = 34
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(subs, id: \.self) { s in
+                Button { navBus.go(m, s) } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(m.accent.opacity(0.8)).frame(width: 5, height: 5)
+                        Text(s).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text2).fixedSize()
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.leading, 20)
+                    .frame(width: max(0, innerW), height: rowH, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.tdPressable)
+            }
+        }
+        .frame(width: max(0, innerW), height: CGFloat(subs.count) * rowH * p, alignment: .topLeading)
+        .clipped()
+        .opacity(Double(p))
+        .allowsHitTesting(p > 0.9)
+    }
+
+    /// Global coordinates: the bar resizes under the finger, so local translation would feed back on itself.
+    private var sidebarDrag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { v in
+                if dragW == nil {
+                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                    dragStartW = sidebarOpen ? fullW : railW
+                }
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) {
+                    dragW = min(fullW, max(railW, dragStartW + v.translation.width))
+                }
+            }
+            .onEnded { v in
+                guard dragW != nil else { return }
+                let projected = dragStartW + v.predictedEndTranslation.width
+                let open = projected > (railW + fullW) / 2
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                    sidebarOpen = open
+                    dragW = nil
+                }
+            }
     }
 
     @ViewBuilder
     private var moduleContent: some View {
         switch module {
         case .home:
-            HomeView(goTo: { module = $0 }, openSettings: { module = .settings })
+            HomeView(goTo: { module = $0 },
+                     openItem: { itemForm = $0 },
+                     openMoney: { form = FormRequest(type: $0) })
         case .money:
             TDLockGate { MoneyRootView(form: $form) }
         case .plan:
@@ -330,30 +312,26 @@ struct RootView: View {
     }
 }
 
-/// Module stub card — keeps the shell feeling real while slices land.
-struct ModulePlaceholder: View {
-    let module: TDModule
-    let title: String
-    let detail: String
+/// App-wide running-session pill — the timer follows you around the app.
+struct FocusMiniPill: View {
+    @Environment(FocusStore.self) private var focus
 
     var body: some View {
-        ZStack {
-            TDAmbient(module: module)
-            VStack(spacing: 14) {
-                Spacer()
-                ZStack {
-                    RoundedRectangle(cornerRadius: 24)
-                        .fill(module.accent.opacity(0.15))
-                        .frame(width: 84, height: 84)
-                    Image(systemName: module.icon)
-                        .font(.system(size: 36)).foregroundStyle(module.accent)
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let isBreak = focus.currentSegment?.kind != .focus
+            let rem = focus.remaining(at: ctx.date)
+            Button { focus.showTimer = true } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: focus.paused ? "pause.fill" : isBreak ? "cup.and.saucer.fill" : "timer")
+                        .font(.system(size: 12, weight: .bold))
+                    Text(String(format: "%02d:%02d", rem / 60, rem % 60))
+                        .font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit()
                 }
-                Text(title).font(.system(size: 26, weight: .bold)).foregroundStyle(TDC.text)
-                Text(detail).font(.system(size: 14)).foregroundStyle(TDC.text2)
-                    .multilineTextAlignment(.center).frame(maxWidth: 340)
-                Spacer()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .tdGlass(Capsule(), tint: (isBreak ? TDC.positive : TDC.focus).opacity(0.75), interactive: true)
             }
-            .padding(24)
+            .buttonStyle(.tdPressable)
         }
     }
 }

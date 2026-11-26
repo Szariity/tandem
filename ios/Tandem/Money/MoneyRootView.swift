@@ -72,13 +72,9 @@ struct MoneyRootView: View {
                 }
             }
             .buttonStyle(.plain)
-            .background(.regularMaterial)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(TDC.hairline, lineWidth: 1))
-            .shadow(radius: 14, y: 5)
+            .tdGlass(Capsule(), interactive: true)
             .padding(.bottom, sizeClass == .compact ? 96 : 24)
         }
-        .background(TDAmbient(module: .money))
         .onAppear { consumeLink() }
         .onChange(of: navBus.links[.money] ?? "") { consumeLink() }
     }

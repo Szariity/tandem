@@ -1,0 +1,410 @@
+import SwiftUI
+import TandemCore
+
+/// Home — the day at a glance (mockup home.html): what's on now and next, what's
+/// overdue and due today (by name), money, today's workout, and anything needing attention.
+struct HomeView: View {
+    @Environment(MoneyStore.self) private var money
+    @Environment(PlanStore.self) private var plan
+    @Environment(FocusStore.self) private var focus
+    @Environment(TrainStore.self) private var train
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    var goTo: (TDModule) -> Void
+    var openItem: (ItemFormRequest) -> Void
+    var openMoney: (TDTxType) -> Void
+
+    private var greeting: String {
+        let h = Calendar.current.component(.hour, from: Date())
+        return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"
+    }
+
+    var body: some View {
+        // re-evaluate "now / next" every 30 seconds
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let today = TLocalDate.today()
+            let now = TDTime.nowMinutes()
+            ScrollView {
+                VStack(spacing: 14) {
+                    header(today)
+                    hero(today: today, now: now)
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 14) {
+                            VStack(spacing: 14) { todosCard(today); scheduleCard(today: today, now: now) }
+                            VStack(spacing: 14) { moneyCard; trainCard(today); attentionCard(today) }
+                        }
+                    } else {
+                        todosCard(today)
+                        scheduleCard(today: today, now: now)
+                        moneyCard
+                        trainCard(today)
+                        attentionCard(today)
+                    }
+                }
+                .padding(.horizontal, sizeClass == .regular ? 28 : 20)
+                .padding(.top, 10).padding(.bottom, 120)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func header(_ today: TLocalDate) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(greeting), Bjorn").font(.system(size: 28, weight: .bold)).foregroundStyle(TDC.text)
+                Text("\(today.weekdayLabel()) \(today.day) \(today.yearMonth.label.components(separatedBy: " ").first ?? "")")
+                    .font(.system(size: 14)).foregroundStyle(TDC.text2)
+            }
+            Spacer()
+            if sizeClass == .compact {
+                Button { goTo(.settings) } label: {
+                    Image(systemName: "gearshape.fill").font(.system(size: 17)).foregroundStyle(TDC.text2)
+                        .frame(width: 40, height: 40).tdGlass(Circle(), interactive: true)
+                }
+                .buttonStyle(.tdPressable)
+            }
+        }
+    }
+
+    // MARK: hero — now / up next + focus
+
+    private struct Timed { let item: TDItem; let start: Int; let end: Int }
+
+    private func timed(_ today: TLocalDate) -> [Timed] {
+        plan.items(on: today).compactMap { i in
+            guard let s = TDTime.minutes(i.startTime) else { return nil }
+            return Timed(item: i, start: s, end: s + (i.durationMin ?? 30))
+        }.sorted { $0.start < $1.start }
+    }
+
+    private func kindLabel(_ i: TDItem) -> String {
+        i.kind == .event ? "Event" : i.kind == .block ? "Time block" : "Task"
+    }
+
+    private func hero(today: TLocalDate, now: Int) -> some View {
+        let all = timed(today)
+        let live = all.filter { $0.start <= now && now < $0.end }
+        let current = live.last(where: { $0.item.kind != .block }) ?? live.last
+        let next = all.first(where: { $0.start > now && $0.item.kind != .block }) ?? all.first(where: { $0.start > now })
+        let focusSec = focus.dayStats(1).first(where: { $0.date == today })?.focusSec ?? 0
+        return VStack(alignment: .leading, spacing: 6) {
+            if let c = current {
+                MicroLabel(text: "Now · \(kindLabel(c.item))")
+                Text(c.item.title).font(.system(size: 24, weight: .bold)).foregroundStyle(TDC.text).lineLimit(2)
+                Text("until \(TDTime.h12(mins: c.end))" + (next.map { " · next: \($0.item.title) at \(TDTime.h12(mins: $0.start))" } ?? ""))
+                    .font(.system(size: 14)).foregroundStyle(TDC.text2).lineLimit(2)
+            } else if let n = next {
+                MicroLabel(text: "Up next · \(kindLabel(n.item))")
+                Text(n.item.title).font(.system(size: 24, weight: .bold)).foregroundStyle(TDC.text).lineLimit(2)
+                Text("\(TDTime.range(n.item.startTime, durationMin: n.item.durationMin)) · in \(TDTime.span(n.start - now))")
+                    .font(.system(size: 14)).foregroundStyle(TDC.text2)
+            } else {
+                MicroLabel(text: "Today")
+                Text("Nothing else scheduled").font(.system(size: 24, weight: .bold)).foregroundStyle(TDC.text)
+                Text("The rest of your day is open.").font(.system(size: 14)).foregroundStyle(TDC.text2)
+            }
+            HStack(spacing: 12) {
+                if let c = current {
+                    Text("\(TDTime.span(c.end - now)) left").font(.system(size: 15, weight: .bold)).foregroundStyle(TDC.focus)
+                }
+                if focusSec > 0 {
+                    Text("\(focusSec / 60) min focused today").font(.system(size: 13)).foregroundStyle(TDC.text3)
+                }
+                Spacer(minLength: 0)
+                if focus.running {
+                    Button { focus.showTimer = true } label: { heroButton("Focus running — open", "timer") }
+                        .buttonStyle(.tdPressable)
+                } else {
+                    Button {
+                        let budget = current.map { min(120, max(15, $0.end - now)) } ?? 60
+                        focus.start(budgetMin: budget, title: current?.item.title ?? "Focus session")
+                        focus.showTimer = true
+                    } label: { heroButton("Start focus", "play.fill") }
+                    .buttonStyle(.tdPressable)
+                }
+            }
+            .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(4)
+        .tdCard(tint: TDC.focus.opacity(0.28))
+    }
+
+    private func heroButton(_ title: String, _ icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .background(LinearGradient(colors: [TDModule.focus.gradient.0, TDModule.focus.gradient.1],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+            .shadow(color: TDC.focus.opacity(0.4), radius: 10, y: 4)
+    }
+
+    // MARK: to-dos — overdue first (named, with the date), then today's
+
+    private func todosCard(_ today: TLocalDate) -> some View {
+        let overdue = plan.tasksSorted(plan.overdue(today: today), today: today)
+        let skip = Set(overdue.map(\.id))
+        let todays = plan.tasksSorted(
+            plan.items.filter {
+                $0.status == "open" && $0.kind == .task && !skip.contains($0.id)
+                    && ($0.scheduledDate == today || $0.dueDate == today)
+            }, today: today)
+        let rows = Array((overdue + todays).prefix(8))
+        let total = overdue.count + todays.count
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                MicroLabel(text: "Today's to-dos")
+                Spacer()
+                if !overdue.isEmpty {
+                    Text("\(overdue.count) overdue").font(.system(size: 12, weight: .bold)).foregroundStyle(TDC.q1)
+                }
+                Text("\(total) left").font(.system(size: 12)).foregroundStyle(TDC.text2)
+            }
+            .padding(.bottom, 4)
+            if rows.isEmpty {
+                Text("Nothing due today.").font(.system(size: 14)).foregroundStyle(TDC.text2).padding(.vertical, 8)
+            }
+            ForEach(rows) { i in
+                todoRow(i, today: today)
+                TDC.hairline.frame(height: 1)
+            }
+            HStack {
+                Button { openItem(ItemFormRequest(date: today)) } label: {
+                    Label("Add task", systemImage: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.plan)
+                }
+                .buttonStyle(.tdPressable)
+                Spacer()
+                Button { goTo(.plan) } label: {
+                    Text(total > rows.count ? "See all \(total)" : "Open Plan")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
+                }
+                .buttonStyle(.tdPressable)
+            }
+            .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    private func todoRow(_ i: TDItem, today: TLocalDate) -> some View {
+        let color = PlanLayout.color(i, store: plan)
+        let date = i.dueDate ?? i.scheduledDate
+        let late = date.map { $0 < today } ?? false
+        let meta: String = late ? "overdue · \(date?.shortLabel() ?? "")"
+            : (i.scheduledDate == today && i.startTime != nil) ? TDTime.h12(i.startTime) : "today"
+        return HStack(spacing: 12) {
+            Button { plan.complete(i) } label: {
+                Image(systemName: "circle").font(.system(size: 21)).foregroundStyle(color)
+            }
+            .buttonStyle(.plain)
+            Button { openItem(ItemFormRequest(editing: i)) } label: {
+                HStack(spacing: 8) {
+                    Text(i.title).font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Text(meta).font(.system(size: 12, weight: late ? .bold : .regular))
+                        .foregroundStyle(late ? TDC.q1 : TDC.text3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 9)
+    }
+
+    // MARK: schedule — today's timed items in 12-hour time
+
+    private func scheduleCard(today: TLocalDate, now: Int) -> some View {
+        let all = timed(today)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                MicroLabel(text: "Today's schedule")
+                Spacer()
+                Button { goTo(.plan) } label: {
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(TDC.text3)
+                }
+                .buttonStyle(.plain)
+            }
+            if all.isEmpty {
+                Text("No events or time blocks today.").font(.system(size: 14)).foregroundStyle(TDC.text2)
+                    .padding(.vertical, 6)
+            }
+            ForEach(all, id: \.item.id) { t in
+                let isNow = t.start <= now && now < t.end
+                let color = PlanLayout.color(t.item, store: plan)
+                Button { openItem(ItemFormRequest(editing: t.item)) } label: {
+                    HStack(spacing: 12) {
+                        Text(TDTime.h12(mins: t.start)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(isNow ? TDC.text : TDC.text2)
+                            .frame(width: 74, alignment: .trailing)
+                        Capsule().fill(color).frame(width: 4, height: 32)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(t.item.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text).lineLimit(1)
+                            Text("\(kindLabel(t.item)) · \(TDTime.span(t.end - t.start))")
+                                .font(.system(size: 11)).foregroundStyle(TDC.text3)
+                        }
+                        Spacer(minLength: 0)
+                        if isNow {
+                            Text("NOW").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 7).padding(.vertical, 3).background(TDC.q1, in: Capsule())
+                        }
+                    }
+                    .opacity(t.end <= now ? 0.45 : 1)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    // MARK: money
+
+    private var moneyCard: some View {
+        let total = money.totalBudget
+        let spentB = money.totalSpentBudgeted
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                MicroLabel(text: "Money · \(money.month.label.components(separatedBy: " ").first ?? "")")
+                Spacer()
+                if let p = money.pace {
+                    let c = p == .over ? TDC.negative : p == .onTrack ? TDC.warning : TDC.positive
+                    Text(p == .under ? "Under pace" : p == .onTrack ? "On track" : "Over pace")
+                        .font(.system(size: 12, weight: .bold)).foregroundStyle(c)
+                        .padding(.horizontal, 10).padding(.vertical, 4).background(c.opacity(0.16), in: Capsule())
+                }
+            }
+            if total > 0 { TDBar(progress: Double(spentB) / Double(total), height: 9) }
+            HStack(alignment: .top, spacing: 10) {
+                stat(TDMoney.zar(money.summary.spent), "spent", TDC.text)
+                stat(TDMoney.zar(max(0, total - spentB)), "left", TDC.positive)
+                stat(money.allowance.map { TDMoney.zarCompactWhole($0.minor) } ?? "—", "per day", TDC.text)
+            }
+            HStack(spacing: 8) {
+                quick("− Expense", TDC.negative) { openMoney(.expense) }
+                quick("+ Income", TDC.positive) { openMoney(.income) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+        .contentShape(Rectangle())
+        .onTapGesture { goTo(.money) }
+    }
+
+    private func stat(_ value: String, _ label: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            NumText(text: value, size: 17, color: color)
+            Text(label).font(.system(size: 11)).foregroundStyle(TDC.text3)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func quick(_ title: String, _ color: Color, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(color)
+                .frame(maxWidth: .infinity).frame(height: 44)
+                .background(TDC.surface2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        }
+        .buttonStyle(.tdPressable)
+    }
+
+    // MARK: train
+
+    private func nextWorkout(after today: TLocalDate) -> String? {
+        for k in 1...7 {
+            let d = today.addDays(k)
+            if let pd = train.programDays.first(where: { $0.weekday == d.weekdayMon() }),
+               let tid = pd.templateID, let t = train.templates.first(where: { $0.id == tid }) {
+                return "\(t.name) · \(k == 1 ? "tomorrow" : d.weekdayLabel())" + (pd.startTime.map { " \(TDTime.h12($0))" } ?? "")
+            }
+        }
+        return nil
+    }
+
+    private func trainCard(_ today: TLocalDate) -> some View {
+        let t = train.todayProgram()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                MicroLabel(text: "Train · today")
+                Spacer()
+                if let time = t.time { Text(TDTime.h12(time)).font(.system(size: 12)).foregroundStyle(TDC.text2) }
+            }
+            if let tid = t.templateID {
+                let slots = train.slots(for: tid)
+                HStack(spacing: 12) {
+                    TDIconBadge(systemName: "dumbbell.fill", color: TDC.train, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(t.name).font(.system(size: 17, weight: .bold)).foregroundStyle(TDC.text)
+                        Text("~\(TrainStore.estMinutes(slots)) min · \(slots.count) exercises")
+                            .font(.system(size: 12)).foregroundStyle(TDC.text2)
+                    }
+                    Spacer(minLength: 0)
+                    Button {
+                        if train.session == nil {
+                            train.start(title: t.name, source: "program", templateID: tid, slots: slots)
+                        }
+                        train.wantsPlayer = true
+                        goTo(.train)
+                    } label: {
+                        Text(train.session == nil ? "Start" : "Resume").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 18).padding(.vertical, 10).background(TDC.train, in: Capsule())
+                    }
+                    .buttonStyle(.tdPressable)
+                }
+                Text(slots.map { $0.exercise.name }.joined(separator: " · "))
+                    .font(.system(size: 12)).foregroundStyle(TDC.text3).lineLimit(2)
+            } else {
+                Text("Rest day").font(.system(size: 17, weight: .bold)).foregroundStyle(TDC.text)
+                Text(nextWorkout(after: today).map { "Next: \($0)" } ?? "No workouts in your program yet.")
+                    .font(.system(size: 13)).foregroundStyle(TDC.text2)
+                Button { goTo(.train) } label: {
+                    Text("Pick a quick session").font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.train)
+                }
+                .buttonStyle(.tdPressable)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    // MARK: needs attention
+
+    private func attentionCard(_ today: TLocalDate) -> some View {
+        let over = money.budgetLines.filter { $0.isOver }
+        let bills = money.upcomingSoon.filter { $0.date <= today.addDays(7) }
+        let late = plan.overdue(today: today)
+        return VStack(alignment: .leading, spacing: 8) {
+            MicroLabel(text: "Needs attention")
+            ForEach(late.prefix(3)) { i in
+                notice("\(i.title) — overdue since \((i.dueDate ?? i.scheduledDate)?.shortLabel() ?? "")", TDC.q1) {
+                    openItem(ItemFormRequest(editing: i))
+                }
+            }
+            ForEach(over, id: \.category.id) { l in
+                notice("\(l.category.name) is \(TDMoney.zarCompactWhole(l.spent - l.limit)) over budget", TDC.negative) { goTo(.money) }
+            }
+            ForEach(bills.prefix(3)) { b in
+                notice("\(b.name) \(TDMoney.zarCompactWhole(b.amountMinor)) due \(b.date.shortLabel())", TDC.warning) { goTo(.money) }
+            }
+            if late.isEmpty && over.isEmpty && bills.isEmpty {
+                Text("All good — nothing needs you right now.").font(.system(size: 14)).foregroundStyle(TDC.text2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
+    }
+
+    private func notice(_ text: String, _ color: Color, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Circle().fill(color).frame(width: 7, height: 7)
+                Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(TDC.text)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.tdPressable)
+    }
+}

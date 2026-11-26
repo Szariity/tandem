@@ -1,7 +1,7 @@
 import SwiftUI
 import TandemCore
 
-// MARK: - Ambient background (mockup body::before glow)
+// MARK: - Ambient background — colour field the glass refracts
 
 struct TDAmbient: View {
     let module: TDModule
@@ -9,33 +9,106 @@ struct TDAmbient: View {
 
     var body: some View {
         let (g1, g2) = module.glow
+        let dark = scheme == .dark
         ZStack {
-            TDC.bg.ignoresSafeArea()
-            RadialGradient(colors: [g1.opacity(scheme == .dark ? 0.26 : 0.14), .clear],
-                           center: .topTrailing, startRadius: 10, endRadius: 420)
-                .ignoresSafeArea()
-            RadialGradient(colors: [g2.opacity(scheme == .dark ? 0.18 : 0.10), .clear],
-                           center: UnitPoint(x: -0.1, y: 0.1), startRadius: 10, endRadius: 380)
-                .ignoresSafeArea()
+            TDC.bg
+            RadialGradient(colors: [g1.opacity(dark ? 0.46 : 0.26), .clear],
+                           center: .topTrailing, startRadius: 10, endRadius: 640)
+            RadialGradient(colors: [g2.opacity(dark ? 0.34 : 0.20), .clear],
+                           center: UnitPoint(x: -0.05, y: 0.42), startRadius: 10, endRadius: 540)
+            RadialGradient(colors: [g1.opacity(dark ? 0.26 : 0.16), .clear],
+                           center: UnitPoint(x: 0.75, y: 1.08), startRadius: 10, endRadius: 580)
         }
+        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 }
 
-// MARK: - Card
+// MARK: - Glass (Liquid Glass on iOS 26, material fallback below)
 
-struct TDCardModifier: ViewModifier {
+struct TDGlassModifier<S: Shape>: ViewModifier {
+    let shape: S
+    var tint: Color? = nil
+    var interactive = false
+
     func body(content: Content) -> some View {
-        content
-            .padding(16)
-            .background(TDC.surfaceFill)
-            .clipShape(RoundedRectangle(cornerRadius: 22))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22)
-                    .stroke(LinearGradient(colors: [TDC.hairlineTop, TDC.hairline, TDC.hairline],
-                                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(glass, in: shape)
+        } else {
+            content
+                .background((tint ?? Color.clear).opacity(tint == nil ? 0 : 0.16), in: shape)
+                .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(LinearGradient(colors: [TDC.hairlineTop, TDC.hairline, TDC.hairline],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 8)
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private var glass: Glass {
+        var g: Glass = .regular
+        if let tint { g = g.tint(tint) }
+        if interactive { g = g.interactive() }
+        return g
+    }
+}
+
+extension View {
+    /// Glass surface in any shape.
+    func tdGlass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        modifier(TDGlassModifier(shape: shape, tint: tint, interactive: interactive))
+    }
+    /// Glass rounded rectangle.
+    func tdGlass(radius: CGFloat = 22, tint: Color? = nil, interactive: Bool = false) -> some View {
+        tdGlass(RoundedRectangle(cornerRadius: radius, style: .continuous), tint: tint, interactive: interactive)
+    }
+    /// Standard content card: 16pt padding on glass.
+    func tdCard(tint: Color? = nil) -> some View {
+        padding(16).tdGlass(radius: 22, tint: tint)
+    }
+}
+
+// MARK: - Time formatting — the app speaks 12-hour time
+
+enum TDTime {
+    /// "14:30" → minutes since midnight.
+    static func minutes(_ hhmm: String?) -> Int? {
+        guard let p = hhmm?.split(separator: ":").compactMap({ Int($0) }), p.count == 2 else { return nil }
+        return p[0] * 60 + p[1]
+    }
+    /// 870 → "2:30 PM"
+    static func h12(mins: Int, period: Bool = true) -> String {
+        let m = ((mins % 1440) + 1440) % 1440
+        let h = m / 60, mm = m % 60
+        let h12 = h % 12 == 0 ? 12 : h % 12
+        let base = mm == 0 && !period ? "\(h12)" : String(format: "%d:%02d", h12, mm)
+        return period ? base + (h < 12 ? " AM" : " PM") : base
+    }
+    /// "14:30" → "2:30 PM"
+    static func h12(_ hhmm: String?) -> String {
+        guard let m = minutes(hhmm) else { return "" }
+        return h12(mins: m)
+    }
+    /// Hour gutter label: 0 → "12 AM", 13 → "1 PM"
+    static func hourLabel(_ h: Int) -> String {
+        let hh = h % 24
+        return "\(hh % 12 == 0 ? 12 : hh % 12) \(hh < 12 ? "AM" : "PM")"
+    }
+    /// "14:00" + 90 → "2:00 – 3:30 PM"
+    static func range(_ hhmm: String?, durationMin: Int?) -> String {
+        guard let s = minutes(hhmm) else { return "" }
+        guard let d = durationMin, d > 0 else { return h12(mins: s) }
+        let e = s + d
+        let samePeriod = (s < 720) == ((e % 1440) < 720)
+        return h12(mins: s, period: !samePeriod) + " – " + h12(mins: e)
+    }
+    /// 135 → "2h 15m"
+    static func span(_ mins: Int) -> String {
+        mins >= 60 ? (mins % 60 == 0 ? "\(mins / 60)h" : "\(mins / 60)h \(mins % 60)m") : "\(mins)m"
+    }
+    static func nowMinutes() -> Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 }
 
@@ -54,9 +127,6 @@ extension ButtonStyle where Self == TDPressable {
     static var tdPressable: TDPressable { TDPressable() }
 }
 
-extension View {
-    func tdCard() -> some View { modifier(TDCardModifier()) }
-}
 
 // MARK: - Micro label + numbers
 
@@ -97,10 +167,8 @@ struct TDChip: View {
             Text(title).font(.system(size: 13, weight: .semibold))
         }
         .padding(.horizontal, 15).padding(.vertical, 9)
-        .foregroundStyle(selected ? accent : TDC.text3)
-        .background(selected ? accent.opacity(0.18) : TDC.surfaceFill)
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(selected ? accent.opacity(0.4) : TDC.hairline, lineWidth: 1))
+        .foregroundStyle(selected ? TDC.text : TDC.text2)
+        .tdGlass(Capsule(), tint: selected ? accent.opacity(0.45) : nil)
     }
 }
 
@@ -127,9 +195,7 @@ struct TDSeg<Option: Hashable>: View {
             }
         }
         .padding(3)
-        .background(TDC.surfaceFill)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(TDC.hairline, lineWidth: 1))
+        .tdGlass(radius: 12)
     }
 }
 
@@ -152,10 +218,9 @@ struct TDMenuChip<Option: Hashable>: View {
                 Text(label(selection)).font(.system(size: 13, weight: .bold))
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
             }
-            .foregroundStyle(accent)
+            .foregroundStyle(TDC.text)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(accent.opacity(0.14), in: Capsule())
-            .overlay(Capsule().stroke(accent.opacity(0.3), lineWidth: 1))
+            .tdGlass(Capsule(), tint: accent.opacity(0.45))
         }
     }
 }
@@ -185,8 +250,11 @@ struct TDRing: View {
     var color: Color = TDC.money
     var lineWidth: CGFloat = 9
     var size: CGFloat = 86
+    /// Budget semantics (amber ≥85%, red ≥100%). Off for timers and countdowns.
+    var thresholds = true
 
     private var ringColor: Color {
+        guard thresholds else { return color }
         if progress >= 1.0 { return TDC.negative }
         if progress >= 0.85 { return TDC.warning }
         return color
@@ -311,10 +379,7 @@ struct ToastView: View {
                 }
             }
             .padding(.horizontal, 18).padding(.vertical, 12)
-            .background(.regularMaterial)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(TDC.hairline, lineWidth: 1))
-            .shadow(radius: 12, y: 4)
+            .tdGlass(Capsule(), interactive: true)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

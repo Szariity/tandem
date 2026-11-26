@@ -240,8 +240,18 @@ public enum GymEngine {
         }
     }
 
-    /// Slot count by chosen minutes: 10 → 3, 20 → 5, 35 → 7.
-    public static func generateWorkout(area: TDArea, minutes: Int,
+    /// Seconds one slot costs: sets × (work + rest). Reps ≈ 3s each; each-side doubles the work.
+    public static func slotSeconds(_ s: Slot) -> Double {
+        let timedMode = s.exercise.isHold || s.exercise.mode == .interval
+        let work = Double(s.target) * (timedMode ? 1 : 3) * (s.exercise.eachSide ? 2 : 1)
+        return Double(s.sets) * (work + Double(s.restSec))
+    }
+
+    /// Builds a session that actually fills `minutes`: ladders are added (primary area first,
+    /// then ladders that hit it secondarily, least-recently-trained first) until the time
+    /// budget is used. Longer sessions also get an extra set per exercise, short ones one fewer.
+    /// `area == nil` → full body: one ladder per area, round-robin.
+    public static func generateWorkout(area: TDArea?, minutes: Int,
                                        ladders: [TDLadder], rungsOf: (String) -> [TDExercise],
                                        states: [String: TDLadderState],
                                        equipment: Set<String>,
@@ -249,31 +259,49 @@ public enum GymEngine {
         func usable(_ l: TDLadder) -> Bool {
             rungsOf(l.id).contains { r in r.equipment.allSatisfy { equipment.contains($0) } }
         }
-        // §3.4.1: primaries first, then secondaries ranked after them
-        let byRecency: (TDLadder, TDLadder) -> Bool = {
-            (lastPerformed($0.id) ?? .init(year: 2000, month: 1, day: 1))
-                < (lastPerformed($1.id) ?? .init(year: 2000, month: 1, day: 1))
+        let never = TLocalDate(year: 2000, month: 1, day: 1)
+        let byRecency: (TDLadder, TDLadder) -> Bool = { a, b in
+            let la = lastPerformed(a.id) ?? never, lb = lastPerformed(b.id) ?? never
+            return la == lb ? a.sortOrder < b.sortOrder : la < lb
         }
-        let primaries = ladders.filter { $0.area == area && usable($0) }.sorted(by: byRecency)
-        let secondaries = ladders.filter { $0.area != area && $0.secondaryAreas.contains(area) && usable($0) }
-            .sorted(by: byRecency)
-        let cands = primaries + secondaries
-        // budget scales both slot count AND volume per slot
-        let n = minutes <= 10 ? 3 : minutes <= 20 ? 5 : 7
-        let setDelta = minutes <= 10 ? -1 : minutes >= 35 ? 1 : 0
+        var cands: [TDLadder] = []
+        if let area {
+            cands = ladders.filter { $0.area == area && usable($0) }.sorted(by: byRecency)
+                + ladders.filter { $0.area != area && $0.secondaryAreas.contains(area) && usable($0) }.sorted(by: byRecency)
+        } else {
+            let order: [TDArea] = [.legs, .chest, .back, .core, .shoulders, .glutes, .arms]
+            var pools = order.map { a in ladders.filter { $0.area == a && usable($0) }.sorted(by: byRecency) }
+            var added = true
+            while added {
+                added = false
+                for i in pools.indices where !pools[i].isEmpty {
+                    cands.append(pools[i].removeFirst())
+                    added = true
+                }
+            }
+        }
+        let setDelta = minutes <= 10 ? -1 : minutes >= 30 ? 1 : 0
+        let budget = Double(minutes * 60) * 1.1
+        var used = 0.0
         var slots: [Slot] = []
-        for l in cands.prefix(n) {
+        for l in cands {
             let rungs = rungsOf(l.id)
-            var st = states[l.id] ?? TDLadderState(ladderID: l.id, rung: l.defaultRung,
-                                                 target: rungs[l.defaultRung].lo)
-            // pick the current rung whose equipment is available
-            var idx = st.rung
+            guard !rungs.isEmpty else { continue }
+            let def = min(l.defaultRung, rungs.count - 1)
+            let st = states[l.id] ?? TDLadderState(ladderID: l.id, rung: def, target: rungs[def].lo)
+            // current rung, stepping down until the equipment is available
+            var idx = min(st.rung, rungs.count - 1)
             while idx > 0 && !rungs[idx].equipment.allSatisfy({ equipment.contains($0) }) { idx -= 1 }
             let ex = rungs[idx]
-            let rest = ex.isHold || ex.lo <= 8 ? 90 : 60
-            slots.append(Slot(ladder: l, exercise: ex,
-                              sets: min(6, max(2, st.sets + setDelta)),
-                              target: st.target, restSec: rest))
+            let rest = ex.mode == .interval ? 30 : (ex.isHold || ex.lo <= 8) ? 75 : 60
+            let slot = Slot(ladder: l, exercise: ex,
+                            sets: min(5, max(2, st.sets + setDelta)),
+                            target: max(st.target, ex.lo), restSec: minutes <= 10 ? min(rest, 45) : rest)
+            let cost = slotSeconds(slot)
+            if slots.count >= 2 && used + cost > budget { break }
+            slots.append(slot)
+            used += cost
+            if slots.count >= 10 { break }
         }
         return slots
     }

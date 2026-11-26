@@ -187,27 +187,41 @@ struct CalendarGrid: View {
     let incomeDays: Set<Int>
     var onTap: (Int) -> Void
 
-    private let cols = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
     private let heads = ["M", "T", "W", "T", "F", "S", "S"]
+    private let cellH: CGFloat = 46
 
+    /// Explicit week rows with fixed-height cells. (The previous lazy grid sized its
+    /// cells by aspect ratio, mis-measured its own height and got cropped to two weeks.)
     var body: some View {
         let dim = month.daysInMonth()
         let lead = month.firstWeekdayMondayStart() - 1
         let today = TLocalDate.today()
         let maxDay = spentByDay.values.max() ?? 0
+        let weeks = (lead + dim + 6) / 7
 
-        LazyVGrid(columns: cols, spacing: 5) {
-            ForEach(heads.indices, id: \.self) { i in
-                Text(heads[i]).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(TDC.text3)
-            }
-            ForEach(0..<lead, id: \.self) { _ in Color.clear.aspectRatio(0.85, contentMode: .fit) }
-            ForEach(1...dim, id: \.self) { d in
-                let isFuture = month == today.yearMonth ? d > today.day : month > today.yearMonth
-                Button { onTap(d) } label: {
-                    cell(day: d, max: maxDay, future: isFuture, today: month == today.yearMonth && d == today.day)
+        VStack(spacing: 5) {
+            HStack(spacing: 5) {
+                ForEach(heads.indices, id: \.self) { i in
+                    Text(heads[i]).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(TDC.text3)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.plain)
-                .disabled(isFuture)
+            }
+            ForEach(0..<weeks, id: \.self) { w in
+                HStack(spacing: 5) {
+                    ForEach(0..<7, id: \.self) { c in
+                        let d = w * 7 + c - lead + 1
+                        if d >= 1 && d <= dim {
+                            let isFuture = month == today.yearMonth ? d > today.day : month > today.yearMonth
+                            Button { onTap(d) } label: {
+                                cell(day: d, max: maxDay, future: isFuture, today: month == today.yearMonth && d == today.day)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isFuture)
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity).frame(height: cellH)
+                        }
+                    }
+                }
             }
         }
     }
@@ -239,7 +253,7 @@ struct CalendarGrid: View {
                 }
             }
         }
-        .aspectRatio(0.85, contentMode: .fit)
+        .frame(maxWidth: .infinity).frame(height: cellH)
         .opacity(future ? 0.45 : 1)
     }
 }

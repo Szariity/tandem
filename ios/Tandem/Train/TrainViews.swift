@@ -41,9 +41,11 @@ struct TrainRootView: View {
                 .buttonStyle(.plain).padding(.bottom, 100)
             }
         }
-        .background(TDAmbient(module: .train))
         .fullScreenCover(isPresented: $showPlayer) { TrainPlayerView() }
-        .onAppear { consumeLink() }
+        .onAppear {
+            consumeLink()
+            if store.wantsPlayer { store.wantsPlayer = false; showPlayer = store.session != nil }
+        }
         .onChange(of: navBus.links[.train] ?? "") { consumeLink() }
     }
 
@@ -60,13 +62,14 @@ struct TrainTodayView: View {
     var startPlayer: () -> Void
     @State private var tilePreview: TileReq? = nil
 
-    struct TileReq: Identifiable { let id = UUID(); let area: TDArea; let minutes: Int }
+    struct TileReq: Identifiable { let id = UUID(); let name: String; let area: TDArea?; let minutes: Int }
 
-    private let tiles: [(String, TDArea, String)] = [
+    /// area nil = full body (one ladder per muscle group).
+    private let tiles: [(String, TDArea?, String)] = [
         ("Chest", .chest, "figure.arms.open"), ("Back", .back, "figure.rower"),
         ("Shoulders", .shoulders, "figure.boxing"), ("Arms", .arms, "dumbbell.fill"),
         ("Legs", .legs, "figure.strengthtraining.traditional"), ("Glutes", .glutes, "figure.highintensity.intervaltraining"),
-        ("Core", .core, "figure.core.training"), ("Full body", .core, "figure.mixed.cardio"),
+        ("Core", .core, "figure.core.training"), ("Full body", nil, "figure.mixed.cardio"),
         ("Cardio", .cardio, "heart.fill"), ("Stretch", .mobility, "figure.cooldown"),
     ]
 
@@ -81,7 +84,7 @@ struct TrainTodayView: View {
             }
             .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 150)
         }
-        .sheet(item: $tilePreview) { p in TilePreviewSheet(area: p.area, minutes: p.minutes, startPlayer: startPlayer) }
+        .sheet(item: $tilePreview) { p in TilePreviewSheet(name: p.name, area: p.area, minutes: p.minutes, startPlayer: startPlayer) }
     }
 
     private var weekDots: some View {
@@ -107,7 +110,7 @@ struct TrainTodayView: View {
             if let tid = t.templateID {
                 let slots = store.slots(for: tid)
                 Text(t.name).font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
-                Text("\(slots.count) exercises · ~\(estMinutes(slots)) min\(t.time.map { " · \($0)" } ?? "")")
+                Text("\(slots.count) exercises · ~\(TrainStore.estMinutes(slots)) min\(t.time.map { " · \(TDTime.h12($0))" } ?? "")")
                     .font(.system(size: 13)).foregroundStyle(TDC.text2)
                 Button {
                     store.start(title: t.name, source: "program", templateID: tid, slots: slots)
@@ -123,13 +126,13 @@ struct TrainTodayView: View {
                 Text("Nothing scheduled — or grab a tile below.").font(.system(size: 13)).foregroundStyle(TDC.text2)
             }
         }
-        .padding(16).tdCard()
+        .tdCard()
     }
 
     private var tilesGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
             ForEach(tiles, id: \.0) { name, area, icon in
-                Button { tilePreview = TileReq(area: area, minutes: 20) } label: {
+                Button { tilePreview = TileReq(name: name, area: area, minutes: 20) } label: {
                     VStack(spacing: 8) {
                         Image(systemName: icon).font(.system(size: 24)).foregroundStyle(TDC.train)
                         Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text)
@@ -155,12 +158,9 @@ struct TrainTodayView: View {
                 }
             }
         }
-        .padding(16).tdCard()
+        .tdCard()
     }
 
-    private func estMinutes(_ slots: [GymEngine.Slot]) -> Int {
-        Int((Double(slots.map { Double($0.sets) * (Double($0.target) * 3 + Double($0.restSec)) }.reduce(0, +)) / 60 / 5).rounded()) * 5
-    }
 }
 
 // MARK: - Tile preview sheet (§3.3)
@@ -168,14 +168,15 @@ struct TrainTodayView: View {
 struct TilePreviewSheet: View {
     @Environment(TrainStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let area: TDArea
+    let name: String
+    let area: TDArea?
     @State var minutes: Int
     @State private var shuffle = 0
     var startPlayer: () -> Void
 
     var body: some View {
         let slots = store.generate(area: area, minutes: minutes + shuffle * 0)
-        let est = Int((Double(slots.map { Double($0.sets) * (Double($0.target) * 3 + Double($0.restSec)) }.reduce(0, +)) / 60 / 5).rounded()) * 5
+        let est = TrainStore.estMinutes(slots)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
@@ -196,7 +197,7 @@ struct TilePreviewSheet: View {
                             TDIconBadge(systemName: "figure.strengthtraining.traditional", color: TDC.train)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.exercise.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
-                                Text("\(s.ladder.name) · \(s.sets) × \(s.exercise.isHold ? "\(s.target)s" : "\(s.target)")\(s.exercise.eachSide ? " each" : "")")
+                                Text("\(s.sets) sets × \(s.exercise.isHold || s.exercise.mode == .interval ? "\(s.target)s" : "\(s.target) reps")\(s.exercise.eachSide ? " each side" : "") · \(s.restSec)s rest")
                                     .font(.system(size: 12)).foregroundStyle(TDC.text2)
                             }
                             Spacer()
@@ -211,13 +212,13 @@ struct TilePreviewSheet: View {
                 .padding(20)
             }
             .background(TDAmbient(module: .train))
-            .navigationTitle(area.rawValue.capitalized)
+            .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.foregroundStyle(TDC.text2) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") {
-                        store.start(title: area.rawValue.capitalized + " workout", source: "tile",
+                        store.start(title: name + " workout", source: "tile",
                                     templateID: nil, slots: slots)
                         dismiss(); startPlayer()
                     }
@@ -275,7 +276,7 @@ struct TrainPlayerView: View {
                     Text("· \(c)").font(.system(size: 11)).foregroundStyle(TDC.text3)
                 }
             }
-            .padding(16).tdCard()
+            .tdCard()
 
             // set pills
             HStack(spacing: 8) {
@@ -487,7 +488,7 @@ struct TrainProgramView: View {
                         Text(name ?? "Rest").font(.system(size: 14, weight: name == nil ? .regular : .semibold))
                             .foregroundStyle(name == nil ? TDC.text3 : TDC.text)
                         Spacer()
-                        if let t = d?.startTime { Text(t).font(.system(size: 12)).foregroundStyle(TDC.text3) }
+                        if let t = d?.startTime { Text(TDTime.h12(t)).font(.system(size: 12)).foregroundStyle(TDC.text3) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
                     .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10))
