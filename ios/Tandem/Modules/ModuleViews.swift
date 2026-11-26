@@ -198,7 +198,7 @@ struct SettingsView: View {
                 .tracking(1.2)
             VStack(spacing: 16) { content() }
                 .padding(18)
-                .background(TDC.surface, in: RoundedRectangle(cornerRadius: 18))
+                .background(TDC.surfaceFill, in: RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(TDC.hairline, lineWidth: 1))
         }
     }
