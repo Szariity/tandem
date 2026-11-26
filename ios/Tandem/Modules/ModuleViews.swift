@@ -23,14 +23,22 @@ struct HomeView: View {
         switch m {
         case .plan:
             let today = TLocalDate.today()
-            let n = plan.items(on: today).count + plan.overdue(today: today).count
-            return n == 0 ? "nothing due" : "\(n) today"
+            let open = plan.items(on: today).filter { $0.status == "open" }
+            let overdue = plan.overdue(today: today)
+            if let next = open.first {
+                let extra = open.count + overdue.count - 1
+                return extra > 0 ? "\(next.title) +\(extra)" : next.title
+            }
+            return overdue.isEmpty ? "nothing due" : "\(overdue.count) overdue"
         case .focus:
             let sec = focus.dayStats(1).first?.focusSec ?? 0
-            return focus.running ? "running" : (sec > 0 ? "\(sec / 60)m today" : "ready")
+            return focus.running ? "session running" : (sec > 0 ? "\(sec / 60)m focused today" : "tap to focus")
         case .train:
             let t = train.todayProgram()
-            return t.templateID == nil ? "rest day" : t.name
+            if let tid = t.templateID {
+                return "\(t.name) · \(train.slots(for: tid).count) exercises"
+            }
+            return "rest day"
         default:
             return ""
         }
@@ -92,7 +100,9 @@ struct HomeView: View {
                                 VStack(spacing: 8) {
                                     TDIconBadge(systemName: m.icon, color: m.accent, size: 44)
                                     Text(m.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text)
-                                    Text(statusLine(m)).font(.system(size: 11)).foregroundStyle(TDC.text3).lineLimit(1)
+                                    Text(statusLine(m)).font(.system(size: 11)).foregroundStyle(TDC.text3)
+                                        .lineLimit(2).multilineTextAlignment(.center)
+                                        .frame(minHeight: 26)
                                 }
                                 .frame(maxWidth: .infinity).padding(.vertical, 10)
                                 .tdCard()
@@ -110,48 +120,102 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Settings (skeleton — grows per milestone)
+// MARK: - Settings — full page in the app design language
 
 struct SettingsView: View {
     @Environment(MoneyStore.self) private var money
     @Environment(ToastBus.self) private var toast
-    @Environment(\.dismiss) private var dismiss
     @AppStorage("td_theme") private var theme = "system"
     @AppStorage("td_money_lock") private var moneyLock = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Appearance") {
-                    Picker("Theme", selection: $theme) {
-                        Text("System").tag("system")
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
+        ZStack {
+            TDAmbient(module: .settings)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Settings").font(.system(size: 28, weight: .bold)).foregroundStyle(TDC.text)
+                        .padding(.top, 26)
+
+                    settingsCard(title: "Appearance") {
+                        settingsRow("Theme") {
+                            TDSeg(options: ["system", "light", "dark"], label: { $0.capitalized },
+                                  selection: $theme, activeColor: TDC.brand1)
+                                .frame(maxWidth: 260)
+                        }
+                    }
+
+                    settingsCard(title: "Privacy") {
+                        Toggle(isOn: $moneyLock) {
+                            HStack(spacing: 12) {
+                                Image(systemName: "faceid").font(.system(size: 18)).foregroundStyle(TDC.money).frame(width: 26)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Lock Money with Face ID").font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                                    Text("Money stays hidden until unlocked").font(.system(size: 12)).foregroundStyle(TDC.text3)
+                                }
+                            }
+                        }
+                        .tint(TDC.money)
+                    }
+
+                    settingsCard(title: "Data") {
+                        Button {
+                            money.resetDemo()
+                            toast.show("Demo data reloaded")
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.clockwise").font(.system(size: 16)).foregroundStyle(TDC.info).frame(width: 26)
+                                Text("Reload demo data").font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        HStack(spacing: 12) {
+                            Image(systemName: "square.and.arrow.up").font(.system(size: 16)).foregroundStyle(TDC.text3).frame(width: 26)
+                            Text("Export / import pack").font(.system(size: 15)).foregroundStyle(TDC.text3)
+                            Spacer()
+                            Text("soon").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(TDC.surface2, in: Capsule())
+                        }
+                    }
+
+                    settingsCard(title: "About") {
+                        infoRow("Version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
+                        infoRow("Build", Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—")
+                        infoRow("Core", TandemCore.version)
                     }
                 }
-                Section("Privacy") {
-                    Toggle("Lock Money with Face ID", isOn: $moneyLock)
-                }
-                Section("Data") {
-                    Button("Reload demo data") {
-                        money.resetDemo()
-                        toast.show("Demo data reloaded")
-                    }
-                    LabeledContent("Import pack", value: "coming with export/import")
-                        .foregroundStyle(.secondary)
-                }
-                Section("About") {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
-                    LabeledContent("Build", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—")
-                    LabeledContent("Core", value: TandemCore.version)
-                }
+                .padding(.horizontal, 20).padding(.bottom, 110)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
-            }
+        }
+    }
+
+    private func settingsCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title.uppercased()).font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
+                .tracking(1.2)
+            VStack(spacing: 16) { content() }
+                .padding(18)
+                .background(TDC.surface, in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(TDC.hairline, lineWidth: 1))
+        }
+    }
+
+    private func settingsRow<Content: View>(_ title: String, @ViewBuilder trailing: () -> Content) -> some View {
+        HStack {
+            Text(title).font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+            Spacer()
+            trailing()
+        }
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).font(.system(size: 15)).foregroundStyle(TDC.text2)
+            Spacer()
+            Text(value).font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
         }
     }
 }

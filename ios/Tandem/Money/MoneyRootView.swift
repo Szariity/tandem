@@ -17,6 +17,7 @@ struct MoneyRootView: View {
     @Environment(MoneyStore.self) private var store
     @Binding var form: FormRequest?
     @State private var sub: MoneySub = .overview
+    @Environment(NavBus.self) private var navBus
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -33,7 +34,7 @@ struct MoneyRootView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 20).padding(.vertical, 8)
+                    .padding(.horizontal, 20).padding(.vertical, 10)
                 }
 
                 Group {
@@ -78,6 +79,13 @@ struct MoneyRootView: View {
             .padding(.bottom, sizeClass == .compact ? 96 : 24)
         }
         .background(TDAmbient(module: .money))
+        .onAppear { consumeLink() }
+        .onChange(of: navBus.links[.money] ?? "") { consumeLink() }
+    }
+
+    private func consumeLink() {
+        guard let link = navBus.consume(.money), let s = MoneySub(rawValue: link) else { return }
+        sub = s
     }
 }
 

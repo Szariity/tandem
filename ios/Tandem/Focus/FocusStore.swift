@@ -19,15 +19,28 @@ import TandemCore
         var segmentLogs: [(idx: Int, outcome: String, pauseSec: Int, extendedBreak: Bool)] = []
     }
 
-    var session: Session?
+    var session: Session? {
+        didSet {
+            if session == nil { ticker?.invalidate(); ticker = nil }
+            else if oldValue == nil { armTicker() }
+        }
+    }
     var profile = TDFocusProfile()
-    var tick = Date()   // updated by TimelineView to drive transitions
 
     private(set) var repo: FocusRepository?
+    private var ticker: Timer?
 
     init(repo: FocusRepository?) {
         self.repo = repo
         profile = repo?.profile ?? TDFocusProfile()
+    }
+
+    /// Store-side ticking — segment transitions must never mutate state during a view update.
+    private func armTicker() {
+        ticker?.invalidate()
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.advance(at: Date())
+        }
     }
 
     var running: Bool { session != nil }

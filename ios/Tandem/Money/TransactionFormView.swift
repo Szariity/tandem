@@ -60,6 +60,7 @@ struct TransactionFormView: View {
                       selection: $type,
                       activeColor: type == .expense ? TDC.negative : type == .income ? TDC.positive : TDC.text)
                     .frame(maxWidth: 360)
+                    .padding(.top, 14)
                     .onChange(of: type) { _, _ in categoryID = nil; suggested = nil }
 
                 // amount

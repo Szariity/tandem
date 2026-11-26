@@ -99,7 +99,7 @@ enum TDC {
 // MARK: - Modules
 
 enum TDModule: String, CaseIterable, Identifiable {
-    case home, plan, focus, money, train
+    case home, plan, focus, money, train, settings
     var id: String { rawValue }
 
     var label: String {
@@ -109,6 +109,7 @@ enum TDModule: String, CaseIterable, Identifiable {
         case .focus: return "Focus"
         case .money: return "Money"
         case .train: return "Train"
+        case .settings: return "Settings"
         }
     }
 
@@ -119,6 +120,7 @@ enum TDModule: String, CaseIterable, Identifiable {
         case .focus: return "timer"
         case .money: return "banknote.fill"
         case .train: return "dumbbell.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 
@@ -129,6 +131,7 @@ enum TDModule: String, CaseIterable, Identifiable {
         case .focus: return TDC.focus
         case .money: return TDC.money
         case .train: return TDC.train
+        case .settings: return TDC.text3
         }
     }
 
@@ -140,6 +143,7 @@ enum TDModule: String, CaseIterable, Identifiable {
         case .focus: return (Color(hex: 0xAB8DFF), Color(hex: 0x7A56F0))
         case .money: return (Color(hex: 0x2DD4A7), Color(hex: 0x1A9E8A))
         case .train: return (Color(hex: 0xFF9D6E), Color(hex: 0xF06A35))
+        case .settings: return (Color(hex: 0x6B7588), Color(hex: 0x4A5568))
         }
     }
 
@@ -151,6 +155,7 @@ enum TDModule: String, CaseIterable, Identifiable {
         case .focus: return (TDC.focus, Color(hex: 0x5F4BC9))
         case .money: return (TDC.money, Color(hex: 0x17A37C))
         case .train: return (TDC.train, Color(hex: 0xD9653A))
+        case .settings: return (TDC.text3, Color(hex: 0x3A4458))
         }
     }
 }

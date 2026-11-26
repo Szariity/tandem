@@ -9,6 +9,7 @@ struct TandemApp: App {
     @State private var focusStore = FocusStore(repo: FocusRepository.makeDefault())
     @State private var trainStore = TrainStore(repo: TrainRepository.makeDefault())
     @State private var toastBus = ToastBus()
+    @State private var navBus = NavBus()
     @AppStorage("td_theme") private var theme = "system"
 
     var body: some Scene {
@@ -19,6 +20,7 @@ struct TandemApp: App {
                 .environment(focusStore)
                 .environment(trainStore)
                 .environment(toastBus)
+                .environment(navBus)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
     }

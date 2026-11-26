@@ -249,12 +249,15 @@ public enum GymEngine {
         func usable(_ l: TDLadder) -> Bool {
             rungsOf(l.id).contains { r in r.equipment.allSatisfy { equipment.contains($0) } }
         }
-        var cands = ladders.filter { $0.area == area && usable($0) }
-            .sorted { (lastPerformed($0.id) ?? .init(year: 2000, month: 1, day: 1))
-                    < (lastPerformed($1.id) ?? .init(year: 2000, month: 1, day: 1)) }
-        if cands.isEmpty {
-            cands = ladders.filter { $0.secondaryAreas.contains(area) && usable($0) }
+        // §3.4.1: primaries first, then secondaries ranked after them
+        let byRecency: (TDLadder, TDLadder) -> Bool = {
+            (lastPerformed($0.id) ?? .init(year: 2000, month: 1, day: 1))
+                < (lastPerformed($1.id) ?? .init(year: 2000, month: 1, day: 1))
         }
+        let primaries = ladders.filter { $0.area == area && usable($0) }.sorted(by: byRecency)
+        let secondaries = ladders.filter { $0.area != area && $0.secondaryAreas.contains(area) && usable($0) }
+            .sorted(by: byRecency)
+        let cands = primaries + secondaries
         let n = minutes <= 10 ? 3 : minutes <= 20 ? 5 : 7
         var slots: [Slot] = []
         for l in cands.prefix(n) {

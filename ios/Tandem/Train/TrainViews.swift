@@ -7,6 +7,7 @@ enum TrainSub: String, CaseIterable {
 
 struct TrainRootView: View {
     @Environment(TrainStore.self) private var store
+    @Environment(NavBus.self) private var navBus
     @State private var sub: TrainSub = .today
     @State private var showPlayer = false
 
@@ -22,7 +23,7 @@ struct TrainRootView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 20).padding(.vertical, 8)
+                    .padding(.horizontal, 20).padding(.vertical, 10)
                 }
                 switch sub {
                 case .today:    TrainTodayView(startPlayer: { showPlayer = true })
@@ -42,6 +43,13 @@ struct TrainRootView: View {
         }
         .background(TDAmbient(module: .train))
         .fullScreenCover(isPresented: $showPlayer) { TrainPlayerView() }
+        .onAppear { consumeLink() }
+        .onChange(of: navBus.links[.train] ?? "") { consumeLink() }
+    }
+
+    private func consumeLink() {
+        guard let link = navBus.consume(.train), let s = TrainSub(rawValue: link) else { return }
+        sub = s
     }
 }
 
@@ -55,9 +63,9 @@ struct TrainTodayView: View {
     struct TileReq: Identifiable { let id = UUID(); let area: TDArea; let minutes: Int }
 
     private let tiles: [(String, TDArea, String)] = [
-        ("Chest", .chest, "figure.arms.open"), ("Back", .back, "figure.rowing"),
+        ("Chest", .chest, "figure.arms.open"), ("Back", .back, "figure.rower"),
         ("Shoulders", .shoulders, "figure.boxing"), ("Arms", .arms, "dumbbell.fill"),
-        ("Legs", .legs, "figure.strengthtraining.traditional"), ("Glutes", .glutes, "figure.step.training"),
+        ("Legs", .legs, "figure.strengthtraining.traditional"), ("Glutes", .glutes, "figure.highintensity.intervaltraining"),
         ("Core", .core, "figure.core.training"), ("Full body", .core, "figure.mixed.cardio"),
         ("Cardio", .cardio, "heart.fill"), ("Stretch", .mobility, "figure.cooldown"),
     ]

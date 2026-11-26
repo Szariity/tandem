@@ -2,26 +2,25 @@ import SwiftUI
 import TandemCore
 
 /// Plan → Today: week strip + vertical timeline + agenda panel (04-planner §4.1).
+/// Overhauled: now-line inside grid, roomy agenda panel (swipe to dismiss), no pill overlap.
 struct PlanTodayView: View {
     @Environment(PlanStore.self) private var store
     var openForm: (ItemFormRequest) -> Void
     @State private var selected = TLocalDate.today()
     @State private var agendaExpanded = false
+    @State private var dragOffset: CGFloat = 0
     private let startHour = 5, endHour = 24, hourH: CGFloat = 60
 
     var body: some View {
         let today = TLocalDate.today()
         ZStack(alignment: .bottom) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        weekStrip(today: today)
-                        allDayStrip
-                        timeline(today: today)
-                            .padding(.bottom, 150)
-                    }
+            ScrollView {
+                VStack(spacing: 0) {
+                    weekStrip(today: today)
+                    allDayStrip
+                    timeline(today: today)
+                        .padding(.bottom, 120)
                 }
-                .onAppear { proxy.scrollTo("now", anchor: .center) }
             }
             agendaPanel(today: today)
         }
@@ -31,9 +30,9 @@ struct PlanTodayView: View {
 
     private func weekStrip(today: TLocalDate) -> some View {
         let monday = selected.addDays(-(selected.weekdayMon() - 1))
-        return VStack(spacing: 6) {
+        return VStack(spacing: 8) {
             HStack {
-                Text(selected.yearMonth.label).font(.system(size: 15, weight: .bold)).foregroundStyle(TDC.text)
+                Text(selected.yearMonth.label).font(.system(size: 17, weight: .bold)).foregroundStyle(TDC.text)
                 Spacer()
                 if selected != today {
                     Button("Today") { selected = today }
@@ -46,48 +45,51 @@ struct PlanTodayView: View {
                     let d = monday.addDays(i)
                     let has = !store.items(on: d).isEmpty || !store.due(on: d).isEmpty
                     Button { selected = d } label: {
-                        VStack(spacing: 4) {
+                        VStack(spacing: 5) {
                             Text(d.weekdayLabel(short: true)).font(.system(size: 11, weight: .medium)).foregroundStyle(TDC.text3)
                             Text("\(d.day)").font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(d == selected ? Color.white : TDC.text)
-                                .frame(width: 30, height: 30)
+                                .frame(width: 32, height: 32)
                                 .background(d == selected ? TDC.plan : Color.clear, in: Circle())
                                 .overlay(Circle().stroke(d == today && d != selected ? TDC.plan.opacity(0.5) : .clear, lineWidth: 1))
                             Circle().fill(has ? TDC.plan : .clear).frame(width: 4, height: 4)
                         }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 12)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
     }
 
-    // MARK: all-day strip
+    // MARK: all-day strip — due-today items
 
     @ViewBuilder private var allDayStrip: some View {
         let dues = store.due(on: selected).filter { $0.startTime == nil }
         if !dues.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(dues) { i in
-                        dueChip(i)
+            HStack(spacing: 8) {
+                Text("DUE").font(.system(size: 9, weight: .bold)).foregroundStyle(TDC.warning)
+                    .padding(.leading, 4)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(dues) { i in
+                            Button { openForm(ItemFormRequest(editing: i)) } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "flag.fill").font(.system(size: 8)).foregroundStyle(TDC.warning)
+                                    Text(i.title).font(.system(size: 12, weight: .medium)).foregroundStyle(TDC.text).lineLimit(1)
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(TDC.warning.opacity(0.12), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 6)
             }
+            .padding(.horizontal, 16).padding(.vertical, 6)
         }
-    }
-
-    private func dueChip(_ i: TDItem) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "flag.fill").font(.system(size: 9)).foregroundStyle(TDC.warning)
-            Text(i.title).font(.system(size: 12, weight: .medium)).foregroundStyle(TDC.text).lineLimit(1)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(TDC.warning.opacity(0.12), in: Capsule())
     }
 
     // MARK: timeline
@@ -111,12 +113,7 @@ struct PlanTodayView: View {
             }
             .padding(.horizontal, 14)
 
-            // now line
-            if selected == today {
-                nowLine.id("now")
-            }
-
-            // blocks (background bands) then tasks/events
+            // blocks, items and the now-line — all inside the item layer so offsets line up
             GeometryReader { geo in
                 let w = geo.size.width - 66
                 ForEach(blocks) { b in
@@ -128,6 +125,9 @@ struct PlanTodayView: View {
                     if let t = i.startTime {
                         itemBlock(i, width: w).offset(x: 58, y: offset(t))
                     }
+                }
+                if selected == today {
+                    nowLine(geo: geo).id("now")
                 }
             }
             .padding(.horizontal, 14)
@@ -141,7 +141,7 @@ struct PlanTodayView: View {
     }
 
     private func height(_ i: TDItem) -> CGFloat {
-        max(CGFloat(i.durationMin ?? 30) / 60 * hourH, 30)
+        max(CGFloat(i.durationMin ?? 30) / 60 * hourH, 32)
     }
 
     private func band(_ b: TDItem, width: CGFloat) -> some View {
@@ -165,7 +165,7 @@ struct PlanTodayView: View {
                 RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3)
                 if i.kind == .task {
                     Button { store.complete(i) } label: {
-                        Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(color)
+                        Image(systemName: "circle").font(.system(size: 16)).foregroundStyle(color)
                     }
                     .buttonStyle(.plain)
                 }
@@ -176,7 +176,7 @@ struct PlanTodayView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8).padding(.vertical, 4)
+            .padding(.horizontal, 8).padding(.vertical, 5)
             .frame(width: width, height: height(i), alignment: .topLeading)
             .background(TDC.surfaceFill)
             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -194,77 +194,98 @@ struct PlanTodayView: View {
         }
     }
 
-    private var nowLine: some View {
+    /// Red now-line — drawn inside the grid layer at the same horizontal band as hour labels.
+    private func nowLine(geo: GeometryProxy) -> some View {
         let now = Date()
         let cal = Calendar.current
         let mins = Double(cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now))
         let y = CGFloat(mins / 60 - Double(startHour)) * hourH
         return HStack(spacing: 0) {
-            Circle().fill(TDC.q1).frame(width: 8, height: 8)
+            Spacer().frame(width: 46)
+            Circle().fill(TDC.q1).frame(width: 7, height: 7)
             TDC.q1.frame(height: 1.5)
         }
-        .padding(.horizontal, 14)
-        .offset(y: y - 4)
+        .frame(width: geo.size.width - 14)
+        .offset(x: 14, y: y - 3.5)
     }
 
-    // MARK: agenda panel
+    // MARK: agenda panel — big tap target, swipe-to-dismiss, sits clear of the +New pill
 
     private func agendaPanel(today: TLocalDate) -> some View {
         let tasks = store.tasksSorted(
             store.items.filter { $0.status == "open" && $0.kind == .task &&
-                ($0.scheduledDate == selected || $0.dueDate == selected || ($0.dueDate ?? selected.addDays(1)) < selected) },
+                ($0.scheduledDate == selected || $0.dueDate == selected || (($0.dueDate ?? selected.addDays(1)) < selected && $0.scheduledDate != selected)) },
             today: today)
         return VStack(spacing: 0) {
-            Button { withAnimation(.spring(duration: 0.3)) { agendaExpanded.toggle() } } label: {
-                VStack(spacing: 4) {
-                    Capsule().fill(TDC.text3.opacity(0.4)).frame(width: 36, height: 4)
+            // whole header is the tap target, not just the chevron
+            Button {
+                withAnimation(.spring(duration: 0.3)) { agendaExpanded.toggle() }
+            } label: {
+                VStack(spacing: 5) {
+                    Capsule().fill(TDC.text3.opacity(0.4)).frame(width: 40, height: 5)
                     HStack {
                         Text("\(tasks.count) task\(tasks.count == 1 ? "" : "s") \(selected == today ? "left today" : "on \(selected.weekdayLabel())")")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
                         Spacer()
+                        Button { openForm(ItemFormRequest(date: selected)) } label: {
+                            Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(TDC.plan)
+                                .padding(8)
+                        }
+                        .buttonStyle(.plain)
                         Image(systemName: agendaExpanded ? "chevron.down" : "chevron.up")
-                            .font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
+                            .font(.system(size: 13, weight: .bold)).foregroundStyle(TDC.text3)
+                            .padding(.trailing, 4)
                     }
                     .padding(.horizontal, 16)
                 }
-                .padding(.top, 8).padding(.bottom, 6)
+                .padding(.top, 9).padding(.bottom, 8)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             if agendaExpanded {
                 ScrollView {
                     VStack(spacing: 6) {
-                        ForEach(tasks) { i in
-                            agendaRow(i)
-                        }
+                        ForEach(tasks) { i in agendaRow(i) }
                         if !store.inbox.isEmpty {
                             Text("INBOX").font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                            ForEach(store.inbox.prefix(4)) { i in
-                                agendaRow(i, inboxStyle: true)
-                            }
+                            ForEach(store.inbox.prefix(4)) { i in agendaRow(i, inboxStyle: true) }
                         }
                     }
-                    .padding(.horizontal, 14).padding(.bottom, 12)
+                    .padding(.horizontal, 14).padding(.bottom, 14)
                 }
-                .frame(maxHeight: 280)
+                .frame(maxHeight: 300)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(TDC.hairline, lineWidth: 1))
-        .padding(.horizontal, 10).padding(.bottom, 8)
-        .shadow(radius: 12, y: -3)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(TDC.hairline, lineWidth: 1))
+        .padding(.horizontal, 10).padding(.bottom, 10)
+        .offset(y: dragOffset)
+        .gesture(DragGesture(minimumDistance: 20)
+            .onChanged { v in dragOffset = max(0, v.translation.height) }
+            .onEnded { v in
+                if v.translation.height > 60 && agendaExpanded {
+                    withAnimation(.spring(duration: 0.25)) { agendaExpanded = false }
+                }
+                withAnimation(.spring(duration: 0.25)) { dragOffset = 0 }
+            })
+        .shadow(radius: 14, y: -4)
     }
 
     private func agendaRow(_ i: TDItem, inboxStyle: Bool = false) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 11) {
             Button { store.complete(i) } label: {
-                Image(systemName: "circle").font(.system(size: 16)).foregroundStyle(quadrantColor(i))
+                Image(systemName: "circle").font(.system(size: 17)).foregroundStyle(quadrantColor(i))
             }
             .buttonStyle(.plain)
-            Text(i.title).font(.system(size: 13, weight: .medium)).foregroundStyle(TDC.text).lineLimit(1)
-            Spacer(minLength: 0)
+            Button { openForm(ItemFormRequest(editing: i)) } label: {
+                Text(i.title).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .buttonStyle(.plain)
             if let d = i.dueDate, d < TLocalDate.today() {
                 Text("overdue").font(.system(size: 10, weight: .semibold)).foregroundStyle(TDC.q1)
             } else if let t = i.startTime {
@@ -274,7 +295,7 @@ struct PlanTodayView: View {
                 Circle().fill(projectColor(p)).frame(width: 7, height: 7)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 9)
+        .padding(.horizontal, 12).padding(.vertical, 10)
         .background(inboxStyle ? TDC.surface2 : TDC.surfaceFill)
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }

@@ -79,7 +79,7 @@ struct TDChip: View {
             if let s = systemImage { Image(systemName: s).font(.system(size: 11, weight: .semibold)) }
             Text(title).font(.system(size: 13, weight: .semibold))
         }
-        .padding(.horizontal, 13).padding(.vertical, 7)
+        .padding(.horizontal, 15).padding(.vertical, 9)
         .foregroundStyle(selected ? accent : TDC.text3)
         .background(selected ? accent.opacity(0.18) : TDC.surfaceFill)
         .clipShape(Capsule())
@@ -184,15 +184,12 @@ struct TDIconBadge: View {
 struct TDBrandMark: View {
     var size: CGFloat = 30
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28)
-                .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            Text("T")
-                .font(.system(size: size * 0.55, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-        }
-        .frame(width: size, height: size)
+        Image("tdlogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.22))
+            .shadow(color: TDC.brand2.opacity(0.25), radius: size * 0.15, y: size * 0.05)
     }
 }
 

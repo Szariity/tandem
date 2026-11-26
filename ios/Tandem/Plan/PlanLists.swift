@@ -132,9 +132,9 @@ struct PlanCalendarView: View {
     enum Mode: String, CaseIterable { case day = "Day", week = "Week", month = "Month", agenda = "Agenda" }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 10) {
             TDSeg(options: Mode.allCases, label: { $0.rawValue }, selection: $mode, activeColor: TDC.plan)
-                .padding(.horizontal, 20).padding(.vertical, 4)
+                .padding(.horizontal, 20).padding(.top, 4)
             switch mode {
             case .month: monthBody
             case .agenda: agendaBody(from: TLocalDate.today(), days: 30)
@@ -148,50 +148,70 @@ struct PlanCalendarView: View {
 
     // month grid + day agenda below
     private var monthBody: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Button { month = month.previous } label: { Image(systemName: "chevron.left") }
-                Spacer()
-                Text(month.label).font(.system(size: 15, weight: .bold)).foregroundStyle(TDC.text)
-                Spacer()
-                Button { month = month.next } label: { Image(systemName: "chevron.right") }
+        VStack(spacing: 10) {
+            HStack(spacing: 24) {
+                Button { month = month.previous } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(TDC.plan).padding(10)
+                }
+                .buttonStyle(.plain)
+                Text(month.label).font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
+                Button { month = month.next } label: {
+                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(TDC.plan).padding(10)
+                }
+                .buttonStyle(.plain)
             }
-            .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.plan)
-            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
 
             let first = month.firstWeekdayMondayStart() // 1=Mon
             let dim = month.daysInMonth()
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                 ForEach(["M", "T", "W", "T", "F", "S", "S"], id: \.self) {
                     Text($0).font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
+                        .frame(height: 14)
                 }
                 ForEach(0..<(first - 1 + dim), id: \.self) { c in
-                    if c < first - 1 { Color.clear.frame(height: 34) }
+                    if c < first - 1 { Color.clear.frame(height: 52) }
                     else {
                         let d = TLocalDate(year: month.year, month: month.month, day: c - first + 2)
                         dayCell(d)
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
 
             Divider().overlay(TDC.hairline).padding(.vertical, 2)
             agendaBody(from: selected, days: 1)
         }
     }
 
+    /// Day cell: number + up to 2 real item chips + "+N" — actual info, not just a dot.
     private func dayCell(_ d: TLocalDate) -> some View {
-        let n = store.items(on: d).count + store.due(on: d).count
+        let items = store.items(on: d) + store.due(on: d).filter { $0.scheduledDate != d }
         let isToday = d == TLocalDate.today()
         return Button { selected = d } label: {
             VStack(spacing: 2) {
                 Text("\(d.day)").font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(d == selected ? .white : isToday ? TDC.plan : TDC.text)
-                    .frame(width: 28, height: 26)
+                    .frame(width: 24, height: 24)
                     .background(d == selected ? TDC.plan : .clear, in: Circle())
-                Circle().fill(n > 0 ? TDC.plan.opacity(0.8) : .clear).frame(width: 4, height: 4)
+                ForEach(items.prefix(2)) { i in
+                    Text(i.title)
+                        .font(.system(size: 7.5, weight: .medium))
+                        .foregroundStyle(i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 3).padding(.vertical, 1)
+                        .background((i.kind == .event ? TDC.violet : i.kind == .block ? TDC.plan : TDC.q2).opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                }
+                if items.count > 2 {
+                    Text("+\(items.count - 2)").font(.system(size: 8, weight: .semibold)).foregroundStyle(TDC.text3)
+                }
             }
-            .frame(height: 34)
+            .frame(height: 52, alignment: .top)
+            .padding(.horizontal, 2)
         }
         .buttonStyle(.plain)
     }
@@ -248,9 +268,12 @@ struct PlanCalendarView: View {
 struct PlanProjectsView: View {
     @Environment(PlanStore.self) private var store
     var openForm: (ItemFormRequest) -> Void
+    @State private var selected: TDProject?
 
     var body: some View {
-        NavigationStack {
+        if let p = selected {
+            ProjectDetailView(project: p, openForm: openForm, back: { selected = nil })
+        } else {
             projectList
         }
     }
@@ -260,9 +283,7 @@ struct PlanProjectsView: View {
             VStack(spacing: 10) {
                 ForEach(store.projects) { p in
                     let open = store.items.filter { $0.projectID == p.id && $0.status == "open" }
-                    NavigationLink {
-                        ProjectDetailView(project: p, openForm: openForm)
-                    } label: {
+                    Button { selected = p } label: {
                         HStack(spacing: 12) {
                             Circle().fill(color(p.color)).frame(width: 12, height: 12)
                             VStack(alignment: .leading, spacing: 2) {
@@ -296,13 +317,25 @@ struct ProjectDetailView: View {
     @Environment(PlanStore.self) private var store
     let project: TDProject
     var openForm: (ItemFormRequest) -> Void
+    var back: () -> Void
 
     var body: some View {
         let today = TLocalDate.today()
         let tasks = store.tasksSorted(
             store.items.filter { $0.projectID == project.id && $0.status == "open" && $0.kind == .task },
             today: today)
-        ScrollView {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button(action: back) {
+                    Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold)).foregroundStyle(TDC.plan)
+                        .padding(8)
+                }
+                .buttonStyle(.plain)
+                Text(project.name).font(.system(size: 18, weight: .bold)).foregroundStyle(TDC.text)
+                Spacer()
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            ScrollView {
             VStack(spacing: 8) {
                 ForEach(tasks) { i in
                     HStack(spacing: 10) {
@@ -329,8 +362,8 @@ struct ProjectDetailView: View {
                 .background(TDC.plan.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 40)
+            }
         }
-        .navigationTitle(project.name)
         .background(TDAmbient(module: .plan))
     }
 }

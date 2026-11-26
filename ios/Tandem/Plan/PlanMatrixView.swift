@@ -1,7 +1,8 @@
 import SwiftUI
 import TandemCore
 
-/// Plan → Matrix: 2×2 Eisenhower grid (04-planner §3.3). Drag deferred; long-press "Move to…".
+/// Plan → Matrix: 2×2 Eisenhower grid (04-planner §3.3).
+/// Overhauled: scope lives in the header row, cells fill the space cleanly.
 struct PlanMatrixView: View {
     @Environment(PlanStore.self) private var store
     var openForm: (ItemFormRequest) -> Void
@@ -10,45 +11,40 @@ struct PlanMatrixView: View {
     var body: some View {
         let today = TLocalDate.today()
         let list = store.scope(scope, today: today)
-        VStack(spacing: 0) {
-            // scope filter
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(PlanStore.PlanScope.allCases, id: \.self) { s in
-                        Button { scope = s } label: {
-                            TDChip(title: s.rawValue, selected: scope == s, accent: TDC.plan)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 20).padding(.vertical, 4)
-            }
+        VStack(spacing: 10) {
+            // scope — segmented, in its own comfortable row
+            TDSeg(options: PlanStore.PlanScope.allCases, label: { $0.rawValue },
+                  selection: $scope, activeColor: TDC.plan)
+                .padding(.horizontal, 20)
 
-            // column headers
-            HStack(spacing: 8) {
-                Color.clear.frame(width: 14)
-                Text("URGENT").font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3).frame(maxWidth: .infinity)
-                Text("NOT URGENT").font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3).frame(maxWidth: .infinity)
+            // column headers tight to the grid
+            HStack(spacing: 10) {
+                Color.clear.frame(width: 16)
+                Text("URGENT").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
+                    .frame(maxWidth: .infinity)
+                Text("NOT URGENT").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
+                    .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
 
             GeometryReader { geo in
-                let h = (geo.size.height - 8) / 2
-                VStack(spacing: 8) {
+                let h = max(160, (geo.size.height - 10) / 2)
+                VStack(spacing: 10) {
                     matrixRow(label: "IMPORTANT", quads: [.q1, .q2], items: list, today: today, height: h)
-                    matrixRow(label: "NOT IMPORTANT", quads: [.q3, .q4], items: list, today: today, height: h)
+                    matrixRow(label: "NOT\nIMPORTANT", quads: [.q3, .q4], items: list, today: today, height: h)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
             }
         }
-        .padding(.bottom, 130)
+        .padding(.bottom, 150)
     }
 
     private func matrixRow(label: String, quads: [TDDQuadrant], items: [TDItem], today: TLocalDate, height: CGFloat) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Text(label).font(.system(size: 9, weight: .bold)).foregroundStyle(TDC.text3)
+                .multilineTextAlignment(.center)
                 .rotationEffect(.degrees(-90)).fixedSize()
-                .frame(width: 14, height: 14)
+                .frame(width: 16, height: 16)
             ForEach(quads, id: \.self) { q in
                 quadrantCell(q, items: items, today: today)
                     .frame(maxWidth: .infinity).frame(height: height)
@@ -61,11 +57,12 @@ struct PlanMatrixView: View {
         let mine = items.filter { store.quadrant($0, today: today) == q }
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(qName(q)).font(.system(size: 12, weight: .bold)).foregroundStyle(color)
+                Text(qName(q)).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
                 Text("\(mine.count)").font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.text3)
                 Spacer(minLength: 0)
                 Button { openForm(ItemFormRequest(quadrant: q)) } label: {
                     Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(color)
+                        .padding(6)
                 }
                 .buttonStyle(.plain)
             }
@@ -73,13 +70,11 @@ struct PlanMatrixView: View {
 
             ScrollView {
                 VStack(spacing: 5) {
-                    ForEach(mine) { i in
-                        taskChip(i, color: color)
-                    }
+                    ForEach(mine) { i in taskChip(i, color: color) }
                 }
             }
         }
-        .padding(10)
+        .padding(12)
         .background(color.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(color.opacity(0.22), lineWidth: 1))
@@ -88,11 +83,12 @@ struct PlanMatrixView: View {
     private func taskChip(_ i: TDItem, color: Color) -> some View {
         HStack(spacing: 7) {
             Button { store.complete(i) } label: {
-                Image(systemName: "circle").font(.system(size: 13)).foregroundStyle(color)
+                Image(systemName: "circle").font(.system(size: 14)).foregroundStyle(color)
+                    .padding(4)
             }
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 1) {
-                Text(i.title).font(.system(size: 11, weight: .medium)).foregroundStyle(TDC.text).lineLimit(2)
+                Text(i.title).font(.system(size: 12, weight: .medium)).foregroundStyle(TDC.text).lineLimit(2)
                 if let d = i.dueDate {
                     Text(d < TLocalDate.today() ? "overdue" : d.shortLabel())
                         .font(.system(size: 9)).foregroundStyle(d < TLocalDate.today() ? TDC.q1 : TDC.text3)
@@ -103,7 +99,7 @@ struct PlanMatrixView: View {
                 Circle().fill(projColor(p)).frame(width: 6, height: 6)
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 7)
+        .padding(.horizontal, 9).padding(.vertical, 8)
         .background(TDC.surfaceFill)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 8))

@@ -10,6 +10,11 @@ struct MoneyOverviewView: View {
         sizeClass == .regular ? [GridItem(.flexible()), GridItem(.flexible())] : [GridItem(.flexible())]
     }
 
+    /// Pins a card to the top of its (possibly taller) grid cell so rows seat evenly.
+    private func topAligned<V: View>(_ v: V) -> some View {
+        VStack(spacing: 0) { v; Spacer(minLength: 0) }
+    }
+
     var body: some View {
         @Bindable var store = store
         ScrollView {
@@ -17,11 +22,11 @@ struct MoneyOverviewView: View {
                 MonthSelector(month: $store.month)
 
                 LazyVGrid(columns: columns, spacing: 12) {
-                    summaryCard
-                    budgetCard
-                    dailyCalendar.gridCellColumns(sizeClass == .regular ? 2 : 1)
-                    topCategoriesCard
-                    upcomingCard
+                    topAligned(summaryCard)
+                    topAligned(budgetCard)
+                    topAligned(dailyCalendar).gridCellColumns(sizeClass == .regular ? 2 : 1)
+                    topAligned(topCategoriesCard)
+                    topAligned(upcomingCard)
                 }
                 .padding(.horizontal, sizeClass == .regular ? 28 : 20)
                 .padding(.bottom, 110)
@@ -48,25 +53,26 @@ struct MoneyOverviewView: View {
             }
             NumText(text: TDMoney.zar(store.summary.spent), size: 34)
 
-            HStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
                 summaryStat(TDMoney.zarSigned(store.summary.income), "income", TDC.positive)
                 summaryStat(TDMoney.zarSigned(store.summary.net, positivePrefix: "+"), "net", TDC.text)
                 let diff = store.vsLastMonth
                 summaryStat(
                     diff == 0 ? "same" : diff < 0 ? "\(TDMoney.zar(-diff)) less" : "\(TDMoney.zar(diff)) more",
-                    "vs \(store.month.previous.label.components(separatedBy: " ").first ?? "last month") to date",
+                    "vs \(store.month.previous.label.components(separatedBy: " ").first ?? "last month")",
                     diff <= 0 ? TDC.positive : TDC.negative)
             }
-            .padding(.top, 4)
+            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tdCard()
     }
 
     private func summaryStat(_ value: String, _ label: String, _ color: Color) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 3) {
             NumText(text: value, size: 16, color: color)
-            Text(label).font(.system(size: 11)).foregroundStyle(TDC.text3).multilineTextAlignment(.center)
+            Text(label).font(.system(size: 10)).foregroundStyle(TDC.text3)
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
     }

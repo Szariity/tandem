@@ -1,18 +1,30 @@
 import SwiftUI
 import TandemCore
 
+/// Deep-link bus — sidebar sub-items push a named sub-view into a module root.
+@Observable
+final class NavBus {
+    var links: [TDModule: String] = [:]
+    func go(_ m: TDModule, _ sub: String) { links[m] = sub }
+    func consume(_ m: TDModule) -> String? { links.removeValue(forKey: m) }
+}
+
 /// Root: compact → floating tab bar; regular → sidebar layout (D18).
 struct RootView: View {
     @Environment(MoneyStore.self) private var money
     @Environment(PlanStore.self) private var plan
     @Environment(TrainStore.self) private var train
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(NavBus.self) private var navBus
 
     @State private var module: TDModule = .home
     @State private var form: FormRequest? = nil
     @State private var itemForm: ItemFormRequest? = nil
     @State private var showCapture = false
-    @State private var showSettings = false
+    @State private var railMode = false          // iPad: sidebar collapsed to icon rail
+    @State private var dragWidth: CGFloat? = nil // live sidebar width while dragging
+    private let railW: CGFloat = 84
+    private let fullW: CGFloat = 258
     @Environment(ToastBus.self) private var toast
 
     var body: some View {
@@ -39,7 +51,6 @@ struct RootView: View {
         .sheet(item: $itemForm) { req in
             ItemFormView(request: req) { plan.save($0) }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
         .confirmationDialog("Quick add", isPresented: $showCapture, titleVisibility: .visible) {
             Button("Task") { itemForm = ItemFormRequest(kind: .task) }
             Button("Event") { itemForm = ItemFormRequest(kind: .event) }
@@ -106,79 +117,200 @@ struct RootView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: iPad (regular) — sidebar
+    // MARK: iPad (regular) — collapsible sidebar (icon rail ⇆ expanded)
+
+    /// Sub-items shown in the expanded sidebar under the selected module.
+    private let sidebarSubs: [TDModule: [String]] = [
+        .plan: ["Today", "Matrix", "Inbox", "Calendar", "Projects"],
+        .money: ["Overview", "Transactions", "Budgets", "Insights", "Accounts", "More"],
+        .train: ["Today", "Library", "Program", "History"],
+    ]
+
+    private var effectiveWidth: CGFloat { dragWidth ?? (railMode ? railW : fullW) }
 
     private var padLayout: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    TDBrandMark(size: 30)
-                    Text("Tandem").font(.system(size: 19, weight: .bold)).foregroundStyle(TDC.text)
-                }
-                .padding(.horizontal, 8).padding(.bottom, 12)
-
-                Button { showCapture = true } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                        Text("Capture").font(.system(size: 15, weight: .semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity).frame(height: 46)
-                    .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                               startPoint: .leading, endPoint: .trailing))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                    .shadow(color: TDC.brand2.opacity(0.4), radius: 10, y: 4)
-                }
-                .buttonStyle(.plain)
-                .padding(.bottom, 10)
-
-                ForEach(TDModule.allCases) { m in
-                    Button { module = m } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: m.icon)
-                                .font(.system(size: 16))
-                                .foregroundStyle(module == m ? m.accent : TDC.text2)
-                                .frame(width: 22)
-                            Text(m.label)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(module == m ? TDC.text : TDC.text2)
-                            Spacer()
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 11)
-                        .background(module == m ? m.accent.opacity(0.18) : .clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer()
-
-                Button { showSettings = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "gearshape.fill").font(.system(size: 16)).foregroundStyle(TDC.text2).frame(width: 22)
-                        Text("Settings").font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text2)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 11)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 52).padding(.bottom, 22)
-            .frame(width: 268)
-            .background { Rectangle().fill(.regularMaterial).ignoresSafeArea() }
-            .overlay(alignment: .trailing) { TDC.hairline.frame(width: 1) }
-
+            sidebar
+                .frame(width: effectiveWidth)
+                .clipped()
+                .animation(.spring(duration: 0.32), value: railMode)
+                .animation(.spring(duration: 0.32), value: dragWidth == nil)
             moduleContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private var sidebar: some View {
+        ZStack(alignment: .trailing) {
+            if effectiveWidth < 160 { railSidebar } else { fullSidebar }
+            // drag / tap handle on the trailing edge
+            Rectangle().fill(.clear).frame(width: 16)
+                .contentShape(Rectangle())
+                .gesture(sidebarDrag)
+                .onTapGesture { railMode.toggle() }
+        }
+        .background {
+            Rectangle().fill(.regularMaterial).ignoresSafeArea()
+            LinearGradient(colors: [TDC.brand2.opacity(0.10), TDC.brand1.opacity(0.03)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .overlay(alignment: .trailing) { TDC.hairline.frame(width: 1) }
+    }
+
+    private var sidebarDrag: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { v in
+                let base = railMode ? railW : fullW
+                dragWidth = min(fullW, max(railW, base + v.translation.width))
+            }
+            .onEnded { v in
+                let base = railMode ? railW : fullW
+                railMode = base + v.translation.width < (railW + fullW) / 2
+                dragWidth = nil
+            }
+    }
+
+    // MARK: rail (icons only)
+
+    private var railSidebar: some View {
+        VStack(spacing: 14) {
+            TDBrandMark(size: 34)
+                .padding(.top, 18).padding(.bottom, 4)
+
+            Button { showCapture = true } label: {
+                Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .clipShape(Circle())
+                    .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 6)
+
+            ForEach(TDModule.allCases) { m in
+                if m != .settings {
+                    railIcon(m)
+                }
+            }
+
+            Spacer()
+            railIcon(.settings)
+                .padding(.bottom, 20)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func railIcon(_ m: TDModule) -> some View {
+        Button {
+            if module == m { railMode.toggle() } else { module = m }
+        } label: {
+            Image(systemName: m.icon)
+                .font(.system(size: 19))
+                .foregroundStyle(module == m ? .white : TDC.text2)
+                .frame(width: 46, height: 46)
+                .background(
+                    module == m
+                        ? LinearGradient(colors: [m.gradient.0, m.gradient.1],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+                        : LinearGradient(colors: [Color.clear, Color.clear],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .shadow(color: module == m ? m.accent.opacity(0.4) : .clear, radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: expanded (labels + sub-items)
+
+    private var fullSidebar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                TDBrandMark(size: 30)
+                Text("Tandem").font(.system(size: 19, weight: .bold)).foregroundStyle(TDC.text)
+                Spacer()
+                Button { railMode = true } label: {
+                    Image(systemName: "sidebar.left").font(.system(size: 15))
+                        .foregroundStyle(TDC.text3).padding(8)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 10).padding(.bottom, 12)
+
+            Button { showCapture = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").font(.system(size: 15, weight: .bold))
+                    Text("Capture").font(.system(size: 15, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity).frame(height: 46)
+                .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                           startPoint: .leading, endPoint: .trailing))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .shadow(color: TDC.brand2.opacity(0.4), radius: 10, y: 4)
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 10)
+
+            ForEach(TDModule.allCases) { m in
+                if m != .settings {
+                    sidebarRow(m)
+                    if module == m, let subs = sidebarSubs[m] {
+                        ForEach(subs, id: \.self) { s in
+                            Button { navBus.go(m, s) } label: {
+                                HStack(spacing: 10) {
+                                    Circle().fill(m.accent.opacity(0.7)).frame(width: 5, height: 5)
+                                        .padding(.leading, 22)
+                                    Text(s).font(.system(size: 13.5, weight: .medium))
+                                        .foregroundStyle(TDC.text2)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 7).padding(.horizontal, 10)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            Spacer()
+            sidebarRow(.settings)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 52).padding(.bottom, 20)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func sidebarRow(_ m: TDModule) -> some View {
+        Button { module = m } label: {
+            HStack(spacing: 12) {
+                Image(systemName: m.icon)
+                    .font(.system(size: 16))
+                    .foregroundStyle(module == m ? m.accent : TDC.text2)
+                    .frame(width: 22)
+                Text(m.label)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(module == m ? TDC.text : TDC.text2)
+                Spacer()
+                if module == m && sidebarSubs[m] != nil {
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(m.accent)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 11)
+            .background(module == m ? m.accent.opacity(0.16) : .clear)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
     private var moduleContent: some View {
         switch module {
         case .home:
-            HomeView(goTo: { module = $0 }, openSettings: { showSettings = true })
+            HomeView(goTo: { module = $0 }, openSettings: { module = .settings })
         case .money:
             TDLockGate { MoneyRootView(form: $form) }
         case .plan:
@@ -187,6 +319,8 @@ struct RootView: View {
             FocusRootView()
         case .train:
             TrainRootView()
+        case .settings:
+            SettingsView()
         }
     }
 }

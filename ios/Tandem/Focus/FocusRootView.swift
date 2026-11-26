@@ -171,7 +171,6 @@ struct FocusTimerView: View {
                 }
                 .padding(24)
             }
-            .onChange(of: ctx.date) { _, now in store.advance(at: now) }
         }
         .onChange(of: store.running) { _, r in if !r { dismiss() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
