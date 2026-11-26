@@ -10,6 +10,9 @@ struct FormRequest: Identifiable {
     let id = UUID()
     var type: TDTxType
     var editing: TDTransaction? = nil
+    var amountMinor: Int64? = nil     // capture prefill
+    var payee: String? = nil          // capture prefill
+    var date: TLocalDate? = nil       // capture prefill
 }
 
 /// Money module root: sub-nav + the active sub-view + floating −/+ pill.

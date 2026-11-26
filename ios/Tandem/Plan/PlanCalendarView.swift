@@ -262,7 +262,12 @@ struct PlanWeekGrid: View {
                             Text(due > 0 ? "\(due) due" : " ").font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(TDC.warning)
                         }
-                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity).padding(.vertical, 4)
+                        .background(d == selected && d != today ? TDC.plan.opacity(0.16) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(d == selected && d != today ? TDC.plan.opacity(0.7) : Color.clear, lineWidth: 1.5))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -345,21 +350,26 @@ struct PlanWeekGrid: View {
 
     private func weekBlock(_ s: TLSlot, width: CGFloat) -> some View {
         let color = PlanLayout.color(s.item, store: store)
-        let h = max(y(s.end - s.start) - 2, 20)
+        let h = max(y(s.end - s.start) - 2, 22)
         return Button { openForm(ItemFormRequest(editing: s.item)) } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(s.item.title).font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text)
-                    .lineLimit(h > 44 ? 3 : 1).multilineTextAlignment(.leading)
-                if h > 34 {
-                    Text(TDTime.h12(s.item.startTime)).font(.system(size: 9)).foregroundStyle(TDC.text2).lineLimit(1)
+            HStack(spacing: 0) {
+                Capsule().fill(color).frame(width: 3).padding(.vertical, 3).padding(.leading, 3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s.item.title).font(.system(size: 10, weight: .semibold)).foregroundStyle(TDC.text)
+                        .lineLimit(h > 44 ? 3 : 1).multilineTextAlignment(.leading)
+                    if h > 34 {
+                        Text(TDTime.h12(s.item.startTime)).font(.system(size: 9))
+                            .foregroundStyle(TDC.text3).lineLimit(1)
+                    }
                 }
+                .padding(.horizontal, 5).padding(.vertical, 4)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 4).padding(.vertical, 3)
             .frame(width: max(8, width), height: h, alignment: .topLeading)
-            .background(color.opacity(0.34), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .background(TDC.bg.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(alignment: .leading) { color.frame(width: 3) }
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(TDC.surface2.opacity(0.85), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(TDC.hairline, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
         .draggable(s.item.id)

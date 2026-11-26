@@ -25,13 +25,14 @@ struct TransactionFormView: View {
         self.request = request
         let e = request.editing
         _type = State(initialValue: e?.type ?? request.type)
-        _amountText = State(initialValue: e.map { String(format: "%.2f", Double($0.amountMinor) / 100) } ?? "")
+        _amountText = State(initialValue: (e?.amountMinor ?? request.amountMinor)
+            .map { String(format: "%.2f", Double($0) / 100) } ?? "")
         _categoryID = State(initialValue: e?.categoryID)
         _accountID = State(initialValue: e?.accountID ?? "")
         _toAccountID = State(initialValue: e?.toAccountID)
-        _payee = State(initialValue: e?.payee ?? "")
+        _payee = State(initialValue: e?.payee ?? request.payee ?? "")
         _notes = State(initialValue: e?.notes ?? "")
-        _date = State(initialValue: e?.date.toDate() ?? Date())
+        _date = State(initialValue: (e?.date ?? request.date)?.toDate() ?? Date())
         _carryNext = State(initialValue: e?.carryNext ?? true)
     }
 

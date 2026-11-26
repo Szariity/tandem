@@ -27,6 +27,13 @@ struct PlanInboxView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 6)
 
+            if smart == .inbox && !rows(today: today).isEmpty {
+                Text("Everything you capture lands here unsorted — swipe right to finish, left to schedule or bin. Tap to give it a date, quadrant or project.")
+                    .font(.system(size: 11.5)).foregroundStyle(TDC.text3)
+                    .padding(.horizontal, 22).padding(.bottom, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             List {
                 ForEach(rows(today: today)) { i in
                     inboxRow(i, today: today)

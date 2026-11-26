@@ -70,3 +70,11 @@ WidgetKit), sync server on Azure VM, Windows app later.
    previously reverted source files mid-build in other projects. Keep it out.
 2) `.xcodeproj` is generated, not committed — run `xcodegen` after changing
    `project.yml`.
+
+
+## Feedback backlog (Bjorn — revisit later)
+
+1) Train session realism: 10-min Quick sessions still suggest 4 exercises
+   (e.g. prone Y-raise, Superman hold, prone W-raise, bird dog) — check whether
+   the generated volume actually fits the time budget and tune slotSeconds/
+   set counts with Bjorn.

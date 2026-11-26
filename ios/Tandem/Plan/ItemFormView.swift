@@ -26,12 +26,12 @@ struct ItemFormView: View {
         self.request = request
         self.onSave = onSave
         let e = request.editing
-        _title = State(initialValue: e?.title ?? "")
+        _title = State(initialValue: e?.title ?? request.title ?? "")
         _notes = State(initialValue: e?.notes ?? "")
         _kind = State(initialValue: e?.kind ?? request.kind)
         _important = State(initialValue: e?.important ?? (request.quadrant == .q1 || request.quadrant == .q2))
-        _hasDue = State(initialValue: e?.dueDate != nil)
-        _dueDate = State(initialValue: e?.dueDate?.toDate() ?? Date())
+        _hasDue = State(initialValue: e?.dueDate != nil || request.dueDate != nil)
+        _dueDate = State(initialValue: (e?.dueDate ?? request.dueDate)?.toDate() ?? Date())
         _hasSched = State(initialValue: e?.scheduledDate != nil || request.date != nil)
         _schedDate = State(initialValue: (e?.scheduledDate ?? request.date)?.toDate() ?? Date())
         _hasTime = State(initialValue: e?.startTime != nil || request.time != nil)

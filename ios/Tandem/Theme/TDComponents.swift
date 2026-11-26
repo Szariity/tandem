@@ -188,8 +188,8 @@ struct TDSeg<Option: Hashable>: View {
                         .foregroundStyle(selection == opt ? (activeColor ?? TDC.text) : TDC.text3)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
-                        .background(selection == opt ? TDC.surface2 : .clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .background(selection == opt ? TDC.surface2 : .clear,
+                                    in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -244,20 +244,27 @@ struct TDBar: View {
     }
 }
 
-/// Ring fill = proportion SPENT (FIN-8): 0–84% accent, 85–99% amber, ≥100% red + over.
+/// Ring fill = proportion SPENT (FIN-8): <80% green (safe), 80–99% amber, ≥100% red.
+/// Glow stays quiet under the limit and flares once a budget is breached.
 struct TDRing: View {
     let progress: Double
     var color: Color = TDC.money
     var lineWidth: CGFloat = 9
     var size: CGFloat = 86
-    /// Budget semantics (amber ≥85%, red ≥100%). Off for timers and countdowns.
+    /// Budget semantics (green→amber→red). Off for timers and countdowns.
     var thresholds = true
 
     private var ringColor: Color {
         guard thresholds else { return color }
         if progress >= 1.0 { return TDC.negative }
-        if progress >= 0.85 { return TDC.warning }
-        return color
+        if progress >= 0.8 { return TDC.warning }
+        return TDC.positive
+    }
+    private var glow: (color: Color, radius: CGFloat) {
+        guard thresholds else { return (ringColor.opacity(0.45), 6) }
+        if progress >= 1.1 { return (TDC.negative.opacity(0.85), 14) }
+        if progress >= 1.0 { return (TDC.negative.opacity(0.65), 9) }
+        return (ringColor.opacity(0.3), 4)
     }
 
     var body: some View {
@@ -267,7 +274,7 @@ struct TDRing: View {
                 .trim(from: 0, to: min(progress, 1.0))
                 .stroke(ringColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: ringColor.opacity(0.45), radius: 6)
+                .shadow(color: glow.color, radius: glow.radius)
         }
         .frame(width: size, height: size)
     }
@@ -281,7 +288,7 @@ struct TDIconBadge: View {
     var size: CGFloat = 38
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.32)
+            RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
                 .fill(color.opacity(0.16))
             Image(systemName: systemName)
                 .font(.system(size: size * 0.42, weight: .semibold))
@@ -296,12 +303,12 @@ struct TDIconBadge: View {
 struct TDBrandMark: View {
     var size: CGFloat = 30
     var body: some View {
+        // transparent gradient-T glyph — no tile behind it
         Image("tdlogo")
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.22))
-            .shadow(color: TDC.brand2.opacity(0.25), radius: size * 0.15, y: size * 0.05)
+            .shadow(color: TDC.brand2.opacity(0.3), radius: size * 0.15, y: size * 0.05)
     }
 }
 

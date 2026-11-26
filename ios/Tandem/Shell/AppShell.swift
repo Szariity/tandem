@@ -65,13 +65,29 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { focus.showTimer }, set: { focus.showTimer = $0 })) {
             FocusTimerView()
         }
-        .confirmationDialog("Quick add", isPresented: $showCapture, titleVisibility: .visible) {
-            Button("Task") { itemForm = ItemFormRequest(kind: .task) }
-            Button("Event") { itemForm = ItemFormRequest(kind: .event) }
-            Button("Expense") { form = FormRequest(type: .expense) }
-            Button("Income") { form = FormRequest(type: .income) }
-            Button("Transfer") { form = FormRequest(type: .transfer) }
-            Button("Cancel", role: .cancel) {}
+        .sheet(isPresented: $showCapture) {
+            CaptureSheet(context: module) { p in
+                showCapture = false
+                // slight delay so the capture sheet is gone before the form appears
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    switch p.kind {
+                    case .expense, .income, .transfer:
+                        form = FormRequest(type: p.kind == .income ? .income
+                                           : p.kind == .transfer ? .transfer : .expense,
+                                           amountMinor: p.amountMinor, payee: p.title,
+                                           date: p.date)
+                    default:
+                        itemForm = ItemFormRequest(date: p.minutes != nil ? p.date : nil,
+                                                   dueDate: p.minutes == nil ? p.date : nil,
+                                                   time: p.timeString,
+                                                   kind: p.kind == .event ? .event
+                                                       : p.kind == .block ? .block : .task,
+                                                   title: p.title.isEmpty ? nil : p.title)
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
         .onAppear {
             TDNotify.requestAuth()

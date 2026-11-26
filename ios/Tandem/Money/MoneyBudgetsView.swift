@@ -53,7 +53,9 @@ struct MoneyBudgetsView: View {
                             TDRing(progress: line.pctUsed, color: TDC.key(line.category.colorKey), size: 86)
                             Image(systemName: line.isOver ? "exclamationmark" : line.category.icon)
                                 .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(line.isOver ? TDC.negative : TDC.key(line.category.colorKey))
+                                .foregroundStyle(line.isOver ? TDC.negative
+                                                    : line.pctUsed >= 0.8 ? TDC.warning
+                                                    : TDC.key(line.category.colorKey))
                         }
                         Text(line.category.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
                             .lineLimit(1).minimumScaleFactor(0.7)
@@ -65,7 +67,7 @@ struct MoneyBudgetsView: View {
                         } else {
                             Text("\(TDMoney.zar(line.remaining)) left · \(Int((line.pctUsed * 100).rounded()))%")
                                 .font(.system(size: 12.5, weight: .bold))
-                                .foregroundStyle(line.pctUsed >= 0.85 ? TDC.warning : TDC.text)
+                                .foregroundStyle(line.pctUsed >= 0.8 ? TDC.warning : TDC.text)
                         }
                     }
                     .frame(maxWidth: .infinity)

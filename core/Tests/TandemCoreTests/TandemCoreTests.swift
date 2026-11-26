@@ -82,4 +82,40 @@ final class TandemCoreTests: XCTestCase {
         XCTAssertEqual(s.income, 3_200_000)
         XCTAssertGreaterThan(s.spent, 0)
     }
+
+
+    // MARK: capture parse
+
+    func testCaptureMoney() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        var p = TDCapture.parse("coffee R45 cash", preferred: .auto, today: today)
+        XCTAssertEqual(p.kind, .expense)
+        XCTAssertEqual(p.amountMinor, 4_500)
+        XCTAssertEqual(p.title, "Coffee cash")
+        p = TDCapture.parse("+500 refund takealot", preferred: .auto, today: today)
+        XCTAssertEqual(p.kind, .income)
+        XCTAssertEqual(p.amountMinor, 50_000)
+        XCTAssertEqual(p.title, "Refund takealot")
+    }
+
+    func testCaptureEvent() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        let p = TDCapture.parse("lunch with Steven friday 12:30", preferred: .auto, today: today)
+        XCTAssertEqual(p.kind, .event)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 27))
+        XCTAssertEqual(p.minutes, 12 * 60 + 30)
+        XCTAssertEqual(p.title, "Lunch with Steven")
+    }
+
+    func testCaptureTaskAndNextWeek() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        var p = TDCapture.parse("book dentist next friday morning", preferred: .auto, today: today)
+        XCTAssertEqual(p.kind, .event)   // auto: a parsed time upgrades it to an event
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 12, day: 4))
+        XCTAssertEqual(p.minutes, 9 * 60)
+        p = TDCapture.parse("call mom", preferred: .task, today: today)
+        XCTAssertEqual(p.kind, .task)
+        XCTAssertNil(p.date)
+        XCTAssertEqual(p.title, "Call mom")
+    }
 }

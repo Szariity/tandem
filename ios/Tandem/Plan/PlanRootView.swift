@@ -10,9 +10,11 @@ struct ItemFormRequest: Identifiable {
     let id = UUID()
     var editing: TDItem? = nil
     var quadrant: TDDQuadrant? = nil
-    var date: TLocalDate? = nil
+    var date: TLocalDate? = nil       // scheduled date
+    var dueDate: TLocalDate? = nil    // due date (capture prefill)
     var time: String? = nil
     var kind: TDItemKind = .task
+    var title: String? = nil          // capture prefill
 }
 
 /// Plan module root: sub-nav (with the one "+ New" button) + the active sub-view.
