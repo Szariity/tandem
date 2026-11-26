@@ -64,7 +64,6 @@ import TandemCore
             var idx = min(st.rung, rungs.count - 1)
             while idx > 0 && !rungs[idx].equipment.allSatisfy({ equipment.contains($0) }) { idx -= 1 }
             let ex = rungs[idx]
-            let rest = s.sets ?? ex.isHold || ex.lo <= 8 ? 90 : 60
             return GymEngine.Slot(ladder: l, exercise: ex, sets: s.sets ?? st.sets,
                                   target: st.target, restSec: s.restSec)
         }

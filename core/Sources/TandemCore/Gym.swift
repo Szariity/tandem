@@ -133,7 +133,7 @@ public enum GymEngine {
         if r.manualSwap == "easier" && s.rung > 0 {
             s.rung -= 1
             let low = rungs[s.rung]
-            s.target = low.hi - 2 * step(for: low); resetStreaks(&s)
+            s.target = low.hi - 2 * Self.step(for: low); resetStreaks(&s)
             return TDDecision(.levelDown, from: s.rung + 1, to: s.rung,
                               reason: "You stepped down mid-workout → staying on \(low.name)")
         }
