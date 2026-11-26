@@ -172,8 +172,7 @@ struct RootView: View {
         case .money:
             MoneyRootView(form: $form)
         case .plan:
-            ModulePlaceholder(module: .plan, title: "Plan",
-                              detail: "Today timeline, Eisenhower matrix, calendar — next slice after Money.")
+            PlanRootView()
         case .focus:
             ModulePlaceholder(module: .focus, title: "Focus",
                               detail: "Adaptive Pomodoro engine + Live Activity timer — after Plan.")

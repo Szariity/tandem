@@ -44,9 +44,9 @@ public enum TDPlanDemo {
             t("dentist-checkup", "Book dental checkup", imp: true, order: 5),
             t("swift-charts", "Learn Swift Charts properly", imp: true, sched: 3, time: "19:00", dur: 60, order: 6),
             // Q3 — urgent, not important
-            t("parcel", "Return Takealot parcel", due: 0, urgO: nil, order: 7),
+            t("parcel", "Return Takealot parcel", urgO: nil, due: 0, order: 7),
             t("fridge", "Empty the fridge before Wednesday", due: 2, order: 8),
-            t("admin", "Reply to SARS eFiling notice", due: 1, urgO: false, proj: "personal", order: 9),
+            t("admin", "Reply to SARS eFiling notice", urgO: false, due: 1, proj: "personal", order: 9),
             // Q4 — neither
             t("garage", "Sort the garage", due: 12, order: 10),
             t("photos", "Cull 2024 photo library", order: 11),
@@ -61,7 +61,7 @@ public enum TDPlanDemo {
             t("standup", "Team standup", kind: .event, sched: 0, time: "09:00", dur: 30, rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", order: 40),
             t("dentist", "Dentist — Dr Naidoo", kind: .event, sched: 0, time: "15:00", dur: 60, notes: "Sandton, level 3", order: 41),
             t("braai", "Braai at Stefan's", kind: .event, sched: 3, time: "13:00", dur: 240, order: 42),
-            t("anniv", "Anniversary dinner", kind: .event, sched: 8, time: "19:00", dur: 150, imp: false, order: 43),
+            t("anniv", "Anniversary dinner", kind: .event, imp: false, sched: 8, time: "19:00", dur: 150, order: 43),
             // time blocks
             t("work-block", "Work", kind: .block, sched: 0, time: "08:00", dur: 540, rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", order: 50),
             t("deep", "Deep work", kind: .block, sched: 0, time: "10:00", dur: 120, rrule: "FREQ=WEEKLY;BYDAY=TU,TH", order: 51),

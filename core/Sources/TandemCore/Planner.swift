@@ -125,6 +125,14 @@ extension TLocalDate {
     public func weekdayMon(calendar: Calendar = .current) -> Int {
         (weekday(calendar: calendar) + 5) % 7 + 1
     }
+
+    /// Localized weekday name ("Mon" / "Monday").
+    public func weekdayLabel(short: Bool = false, calendar: Calendar = .current) -> String {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.dateFormat = short ? "EEE" : "EEEE"
+        return f.string(from: toDate(calendar: calendar))
+    }
 }
 
 // MARK: - Minimal recurrence (FREQ=DAILY|WEEKLY+BYDAY|MONTHLY — enough for seeds & common rules)
