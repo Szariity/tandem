@@ -1,10 +1,12 @@
 import SwiftUI
 import TandemCore
 
-/// In-memory Money data for the playable slice — a GRDB-backed repository
-/// swaps in behind this same API next (foundation milestone M2.2).
+/// Money data — GRDB-backed via MoneyRepository; falls back to in-memory demo
+/// data if the database can't open (same surface either way).
 @Observable
 final class MoneyStore {
+    private let repo: MoneyRepository?
+
     var accounts: [TDAccount]
     var categories: [TDCategory]
     var budgets: [TDBudget]
@@ -16,8 +18,9 @@ final class MoneyStore {
     /// Day filter applied when a calendar cell is tapped (Overview → Transactions).
     var dayFilter: Int? = nil
 
-    init(seed demo: Bool = true) {
-        let d = demo ? TDDemo.seed() : TDDemoData()
+    init(repository: MoneyRepository?) {
+        repo = repository
+        let d = repository?.load() ?? TDDemo.seed()
         accounts = d.accounts
         categories = d.categories
         budgets = d.budgets
@@ -26,7 +29,8 @@ final class MoneyStore {
     }
 
     func resetDemo() {
-        let d = TDDemo.seed()
+        try? repo?.resetDemo()
+        let d = repo?.load() ?? TDDemo.seed()
         accounts = d.accounts; categories = d.categories; budgets = d.budgets
         transactions = d.transactions; upcoming = d.upcoming
         month = .current(); dayFilter = nil
@@ -86,21 +90,30 @@ final class MoneyStore {
         return upcoming.filter { $0.date >= today }.sorted { $0.date < $1.date }
     }
 
-    // MARK: mutations
+    // MARK: mutations (write-through to the repository, then memory)
 
     @discardableResult
     func add(_ txn: TDTransaction) -> TDTransaction {
-        transactions.append(txn)
+        if let i = transactions.firstIndex(where: { $0.id == txn.id }) {
+            transactions[i] = txn
+        } else {
+            transactions.append(txn)
+        }
+        repo?.saveTxn(txn)
         return txn
     }
 
     func delete(id: String) -> TDTransaction? {
         guard let i = transactions.firstIndex(where: { $0.id == id }) else { return nil }
+        repo?.softDelete("txn", id: id)
         return transactions.remove(at: i)
     }
 
     func restore(_ txn: TDTransaction) {
-        transactions.append(txn)
+        repo?.restore("txn", id: txn.id)
+        if !transactions.contains(where: { $0.id == txn.id }) {
+            transactions.append(txn)
+        }
     }
 
     /// Post an upcoming item as a real transaction ("Mark paid").
@@ -111,6 +124,7 @@ final class MoneyStore {
             categoryID: up.categoryID, accountID: up.accountID,
             payee: up.name, notes: "")
         transactions.append(txn)
+        repo?.markPaid(up, txn: txn)
         upcoming.removeAll { $0.id == up.id }
     }
 }

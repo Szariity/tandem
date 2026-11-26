@@ -17,6 +17,15 @@ public struct TLocalDate: Equatable, Comparable, Hashable, Codable {
         self.init(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1)
     }
 
+    /// Parse "YYYY-MM-DD" (the stored format). Nil on malformed input.
+    public init?(iso: String) {
+        let parts = iso.split(separator: "-")
+        guard parts.count == 3,
+              let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
+              (1...12).contains(m), (1...31).contains(d) else { return nil }
+        self.init(year: y, month: m, day: d)
+    }
+
     public static func < (a: TLocalDate, b: TLocalDate) -> Bool {
         (a.year, a.month, a.day) < (b.year, b.month, b.day)
     }

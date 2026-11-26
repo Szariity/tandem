@@ -4,7 +4,7 @@ import UserNotifications
 @main
 struct TandemApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var moneyStore = MoneyStore()
+    @State private var moneyStore = MoneyStore(repository: MoneyRepository.makeDefault())
     @State private var toastBus = ToastBus()
     @AppStorage("td_theme") private var theme = "system"
 
