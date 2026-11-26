@@ -33,6 +33,9 @@ WidgetKit), sync server on Azure VM, Windows app later.
    install.
 3) No APNs/iCloud/Sign-in-with-Apple/HealthKit entitlements — free signing
    cannot provide them (01-architecture.md §3).
+4) User runs iPadOS in glass/clear tinted mode — widget and Live Activity
+   surfaces must read well under clear/glass rendering (contrast, no reliance
+   on opaque fills).
 4) Deployment target iOS 17. Unsigned build via
    `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO`, `DEVELOPMENT_TEAM: ""`,
    `CODE_SIGN_STYLE: Manual`.
