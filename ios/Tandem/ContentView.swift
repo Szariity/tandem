@@ -18,6 +18,15 @@ struct ContentView: View {
                         Text(groupAvailable ? "available" : "MISSING")
                             .foregroundStyle(groupAvailable ? .green : .red)
                     }
+                    LabeledContent("Granted groups") {
+                        Text(ProvisioningInfo.grantedAppGroups.isEmpty
+                             ? "none in profile"
+                             : ProvisioningInfo.grantedAppGroups.joined(separator: "\n"))
+                            .font(.footnote).multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Active group") {
+                        Text(AppGroup.activeGroupID ?? "none").font(.footnote)
+                    }
                     LabeledContent("Counter") {
                         Text("\(counter)").font(.system(.title2, design: .rounded)).bold()
                     }

@@ -4,10 +4,25 @@ import Foundation
 enum AppGroup {
     static let id = "group.com.tandem.app"
 
-    /// Nil when the App Group entitlement isn't effective (e.g. signing stripped it) —
-    /// that's exactly what M0 tests on-device.
+    /// First group that iOS actually grants a container for: try every group the
+    /// provisioning profile carries (Sideloadly may rewrite it), then our nominal id.
     static var containerURL: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+        for gid in ProvisioningInfo.grantedAppGroups + [id] {
+            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: gid) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    /// The group ID that produced `containerURL`, for on-screen diagnostics.
+    static var activeGroupID: String? {
+        for gid in ProvisioningInfo.grantedAppGroups + [id] {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: gid) != nil {
+                return gid
+            }
+        }
+        return nil
     }
 
     static var databaseURL: URL? {
