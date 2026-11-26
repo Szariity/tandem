@@ -41,7 +41,7 @@ import TandemCore
         // kill orphaned activities left by a killed app
         Task {
             for a in Activity<TimerActivityAttributes>.activities {
-                await a.end(nil, dismissalTimeInterval: 0)
+                await a.end(nil, dismissalPolicy: .immediate)
             }
         }
     }
@@ -71,7 +71,7 @@ import TandemCore
         let state = TimerActivityAttributes.ContentState(
             endDate: Date(), title: session?.title ?? "Focus session", kind: "done", paused: false)
         activity = nil
-        Task { await a.end(ActivityContent(state: state, staleDate: nil), dismissalTimeInterval: 4) }
+        Task { await a.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(4))) }
     }
 
     /// Store-side ticking — segment transitions must never mutate state during a view update.
