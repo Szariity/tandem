@@ -11,7 +11,7 @@ struct PlanInboxView: View {
     @State private var smart: Smart = .inbox
 
     enum Smart: String, CaseIterable {
-        case inbox = "Inbox", today = "Today", upcoming = "Upcoming",
+        case inbox = "To Sort", today = "Today", upcoming = "Upcoming",
              overdue = "Overdue", done = "Completed", all = "All"
     }
 
@@ -112,7 +112,7 @@ struct PlanInboxView: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .background(TDC.surfaceFill)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func addQuick() {
@@ -211,7 +211,7 @@ struct ProjectDetailView: View {
                         if let d = i.dueDate { Text(d.shortLabel()).font(.system(size: 11)).foregroundStyle(TDC.text3) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 Button { openForm(ItemFormRequest(kind: .task)) } label: {
                     Label("New task in \(project.name)", systemImage: "plus")
@@ -219,7 +219,7 @@ struct ProjectDetailView: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 11)
                 }
                 .buttonStyle(.plain)
-                .background(TDC.plan.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 10))
+                .background(TDC.plan.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 40)
             }

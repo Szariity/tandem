@@ -90,7 +90,7 @@ struct MoneyMoreView: View {
                     }
                     .foregroundStyle(TDC.money)
                     .frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .background(TDC.money.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 12))
+                    .background(TDC.money.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }

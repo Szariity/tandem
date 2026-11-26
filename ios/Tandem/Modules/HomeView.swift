@@ -12,6 +12,7 @@ struct HomeView: View {
     var goTo: (TDModule) -> Void
     var openItem: (ItemFormRequest) -> Void
     var openMoney: (TDTxType) -> Void
+    @State private var showTriage = false
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
@@ -26,6 +27,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header(today)
+                    glanceStrip(today)
                     hero(today: today, now: now)
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 14) {
@@ -45,6 +47,32 @@ struct HomeView: View {
             }
             .scrollIndicators(.hidden)
         }
+        .sheet(isPresented: $showTriage) { LaterTriageView() }
+    }
+
+    // MARK: glance strip — the whole day in one line of chips
+
+    private func glanceStrip(_ today: TLocalDate) -> some View {
+        let openToday = plan.items.filter { $0.kind == .task && $0.status == "open" && ($0.scheduledDate == today || $0.dueDate == today) }.count
+        let late = plan.overdue(today: today).count
+        let focusSec = focus.dayStats(1).first(where: { $0.date == today })?.focusSec ?? 0
+        let spentToday = money.transactions.filter { $0.date == today && $0.type == .expense }.reduce(Int64(0)) { $0 + $1.amountMinor }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                glanceChip("\(openToday + late) to-do left", TDC.plan)
+                if late > 0 { glanceChip("\(late) overdue", TDC.q1) }
+                glanceChip(focusSec > 0 ? "\(focusSec / 60)m focused" : "no focus yet",
+                           focus.running || focusSec > 0 ? TDC.focus : TDC.text3)
+                glanceChip(spentToday > 0 ? "\(TDMoney.zarCompactWhole(spentToday)) spent" : "no spend today",
+                           TDC.money)
+            }
+        }
+    }
+
+    private func glanceChip(_ text: String, _ color: Color) -> some View {
+        Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(color)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(color.opacity(0.14), in: Capsule())
     }
 
     private func header(_ today: TLocalDate) -> some View {
@@ -373,6 +401,7 @@ struct HomeView: View {
         let over = money.budgetLines.filter { $0.isOver }
         let bills = money.upcomingSoon.filter { $0.date <= today.addDays(7) }
         let late = plan.overdue(today: today)
+        let parked = plan.items.filter { $0.kind == .task && $0.status == "open" && plan.quadrant($0, today: today) == .q4 }
         return VStack(alignment: .leading, spacing: 8) {
             MicroLabel(text: "Needs attention")
             ForEach(late.prefix(3)) { i in
@@ -386,7 +415,10 @@ struct HomeView: View {
             ForEach(bills.prefix(3)) { b in
                 notice("\(b.name) \(TDMoney.zarCompactWhole(b.amountMinor)) due \(b.date.shortLabel())", TDC.warning) { goTo(.money) }
             }
-            if late.isEmpty && over.isEmpty && bills.isEmpty {
+            if !parked.isEmpty {
+                notice("\(parked.count) task\(parked.count == 1 ? "" : "s") parked in Later — triage", TDC.q4) { showTriage = true }
+            }
+            if late.isEmpty && over.isEmpty && bills.isEmpty && parked.isEmpty {
                 Text("All good — nothing needs you right now.").font(.system(size: 14)).foregroundStyle(TDC.text2)
             }
         }
@@ -406,5 +438,67 @@ struct HomeView: View {
             .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.tdPressable)
+    }
+}
+
+// MARK: - Later triage — re-file parked tasks straight from Home
+
+struct LaterTriageView: View {
+    @Environment(PlanStore.self) private var plan
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ToastBus.self) private var toast
+
+    private let quads: [(String, TDDQuadrant, Color)] = [
+        ("Do", .q1, TDC.q1), ("Schedule", .q2, TDC.q2),
+        ("Quick", .q3, TDC.q3), ("Stay in Later", .q4, TDC.q4)]
+
+    var body: some View {
+        let today = TLocalDate.today()
+        let later = plan.items.filter {
+            $0.kind == .task && $0.status == "open" && plan.quadrant($0, today: today) == .q4
+        }
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 10) {
+                    Text("\(later.count) task\(later.count == 1 ? "" : "s") parked in Later. Give each a quadrant — or keep it parked.")
+                        .font(.system(size: 13)).foregroundStyle(TDC.text3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(later) { i in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(i.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(TDC.text)
+                            HStack(spacing: 6) {
+                                ForEach(quads, id: \.0) { name, q, c in
+                                    Button {
+                                        plan.moveToQuadrant(i, q, today: today)
+                                        if q != .q4 { toast.show("Moved to \(name)") }
+                                    } label: {
+                                        Text(name).font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(q == .q4 ? TDC.text2 : c)
+                                            .padding(.horizontal, 10).padding(.vertical, 8)
+                                            .background((q == .q4 ? TDC.surface2 : c).opacity(q == .q4 ? 1 : 0.16), in: Capsule())
+                                    }
+                                    .buttonStyle(.tdPressable)
+                                }
+                            }
+                        }
+                        .padding(14)
+                        .tdCard()
+                    }
+                    if later.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "tray").font(.system(size: 34)).foregroundStyle(TDC.text3)
+                            Text("Later is empty — every task has a quadrant.").font(.system(size: 14)).foregroundStyle(TDC.text2)
+                        }
+                        .frame(maxWidth: .infinity).padding(.top, 60)
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("Later — triage")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
     }
 }

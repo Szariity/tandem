@@ -149,7 +149,7 @@ struct RootView: View {
 
     /// Sub-items shown under the selected module once the sidebar is open.
     private let sidebarSubs: [TDModule: [String]] = [
-        .plan: ["Today", "Matrix", "Inbox", "Calendar", "Projects"],
+        .plan: ["Today", "Matrix", "To Sort", "Calendar", "Projects"],
         .money: ["Overview", "Transactions", "Budgets", "Insights", "Accounts", "More"],
         .train: ["Today", "Library", "Program", "History"],
     ]
@@ -176,7 +176,8 @@ struct RootView: View {
                 Text("Tandem").font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
                     .fixedSize().opacity(Double(p))
             }
-            .frame(width: innerW, height: 48, alignment: .leading).clipped()
+            .frame(width: innerW, height: 48, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             .padding(.bottom, 6)
 
             // capture — circle on the rail, grows into a pill as the bar opens
@@ -194,7 +195,8 @@ struct RootView: View {
                     }
                     .foregroundStyle(.white)
                 }
-                .frame(width: innerW, height: iconW, alignment: .leading).clipped()
+                .frame(width: innerW, height: iconW, alignment: .leading)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.tdPressable)
@@ -214,6 +216,7 @@ struct RootView: View {
         }
         .padding(.horizontal, sidePad)
         .padding(.vertical, 16)
+        .animation(.spring(response: 0.32, dampingFraction: 0.82), value: module)
         .frame(width: sidebarWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .tdGlass(radius: 28)
@@ -252,7 +255,7 @@ struct RootView: View {
             .frame(width: innerW, height: iconW, alignment: .leading)
             .background(m.accent.opacity(on ? 0.13 * Double(p) : 0),
                         in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.tdPressable)
@@ -277,7 +280,7 @@ struct RootView: View {
             }
         }
         .frame(width: max(0, innerW), height: CGFloat(subs.count) * rowH * p, alignment: .topLeading)
-        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .opacity(Double(p))
         .allowsHitTesting(p > 0.9)
     }

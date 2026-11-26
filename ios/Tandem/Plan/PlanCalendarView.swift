@@ -9,6 +9,9 @@ struct PlanCalendarView: View {
     var openForm: (ItemFormRequest) -> Void
     @State private var selected = TLocalDate.today()
     @State private var mode: Mode = .month
+    /// month grid's share of the body height — finger-driven like the Today tray
+    @State private var gridShare: CGFloat = 0.58
+    @State private var splitDragStart: CGFloat? = nil
 
     enum Mode: String, CaseIterable { case day = "Day", week = "Week", month = "Month", agenda = "Agenda" }
 
@@ -96,7 +99,7 @@ struct PlanCalendarView: View {
             let first = month.firstWeekdayMondayStart()
             let dim = month.daysInMonth()
             let rows = (first - 1 + dim + 6) / 7
-            let cellH = max(74, (geo.size.height * 0.60 - 22 - CGFloat(rows - 1) * 5) / CGFloat(rows))
+            let cellH = max(60, (geo.size.height * gridShare - 22 - CGFloat(rows - 1) * 5) / CGFloat(rows))
             VStack(spacing: 8) {
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
@@ -121,16 +124,32 @@ struct PlanCalendarView: View {
                 }
                 .padding(.horizontal, 14)
 
+                // drag divider — grid vs agenda share follows the finger
                 HStack {
                     Text(selected == TLocalDate.today() ? "Today" : selected.shortLabel())
                         .font(.system(size: 13, weight: .bold)).foregroundStyle(TDC.text2)
+                    Spacer()
+                    Capsule().fill(TDC.text3.opacity(0.5)).frame(width: 36, height: 4)
                     Spacer()
                     Button { openForm(ItemFormRequest(date: selected)) } label: {
                         Label("Add", systemImage: "plus").font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.plan)
                     }
                     .buttonStyle(.tdPressable)
                 }
-                .padding(.horizontal, 20).padding(.top, 4)
+                .padding(.horizontal, 20).padding(.vertical, 6)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                        .onChanged { v in
+                            if splitDragStart == nil { splitDragStart = gridShare }
+                            var t = Transaction(); t.disablesAnimations = true
+                            withTransaction(t) {
+                                gridShare = min(0.85, max(0.3,
+                                    (splitDragStart ?? gridShare) + v.translation.height / max(1, geo.size.height)))
+                            }
+                        }
+                        .onEnded { _ in splitDragStart = nil }
+                )
                 agendaList(from: selected, days: 1)
             }
         }

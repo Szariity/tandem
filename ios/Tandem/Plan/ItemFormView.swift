@@ -146,7 +146,6 @@ struct ItemFormView: View {
                 }
                 .padding(.horizontal, 20).padding(.bottom, 40)
             }
-            .background(TDAmbient(module: .plan))
             .navigationTitle(request.editing == nil ? "New item" : "Edit item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

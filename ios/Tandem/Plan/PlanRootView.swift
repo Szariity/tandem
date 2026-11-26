@@ -2,7 +2,7 @@ import SwiftUI
 import TandemCore
 
 enum PlanSub: String, CaseIterable {
-    case today = "Today", matrix = "Matrix", inbox = "Inbox",
+    case today = "Today", matrix = "Matrix", inbox = "To Sort",
          calendar = "Calendar", projects = "Projects"
 }
 

@@ -118,6 +118,10 @@ struct FocusRootView: View {
         let todaySec = stats.first(where: { $0.date == today })?.focusSec ?? 0
         let maxSec = max(1, stats.map(\.focusSec).max() ?? 1)
         let days = (0..<7).reversed().map { today.addDays(-$0) }
+        let weekSec = stats.reduce(0) { $0 + $1.focusSec }
+        let sessions = stats.reduce(0) { $0 + $1.sessions }
+        let avg = sessions > 0 ? weekSec / sessions : 0
+        let best = stats.map(\.focusSec).max() ?? 0
         return VStack(alignment: .leading, spacing: 12) {
             MicroLabel(text: "Today")
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -128,7 +132,7 @@ struct FocusRootView: View {
                 ForEach(days, id: \.self) { d in
                     let s = stats.first(where: { $0.date == d })?.focusSec ?? 0
                     VStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .fill(d == today ? TDC.focus : TDC.focus.opacity(0.35))
                             .frame(height: max(4, CGFloat(s) / CGFloat(maxSec) * 56))
                         Text(String(d.weekdayLabel(short: true).prefix(1)))
@@ -138,9 +142,25 @@ struct FocusRootView: View {
                 }
             }
             .frame(height: 76, alignment: .bottom)
+            // the week's shape at a glance
+            HStack(spacing: 10) {
+                focusStat(FocusFmt.duration(weekSec), "this week")
+                focusStat("\(sessions)", "sessions")
+                focusStat(FocusFmt.duration(avg), "avg session")
+                focusStat(FocusFmt.duration(best), "best day")
+            }
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tdCard()
+    }
+
+    private func focusStat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            NumText(text: value, size: 15)
+            Text(label).font(.system(size: 10)).foregroundStyle(TDC.text3)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var recentCard: some View {

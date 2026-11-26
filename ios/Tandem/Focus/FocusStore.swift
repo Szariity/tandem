@@ -1,3 +1,4 @@
+import ActivityKit
 import Foundation
 import SwiftUI
 import TandemCore
@@ -21,8 +22,9 @@ import TandemCore
 
     var session: Session? {
         didSet {
-            if session == nil { ticker?.invalidate(); ticker = nil; showTimer = false }
+            if session == nil { ticker?.invalidate(); ticker = nil; showTimer = false; endActivity() }
             else if oldValue == nil { armTicker() }
+            else { updateActivity() }
         }
     }
     var profile = TDFocusProfile()
@@ -31,10 +33,45 @@ import TandemCore
 
     private(set) var repo: FocusRepository?
     private var ticker: Timer?
+    private var activity: Activity<TimerActivityAttributes>?
 
     init(repo: FocusRepository?) {
         self.repo = repo
         profile = repo?.profile ?? TDFocusProfile()
+        // kill orphaned activities left by a killed app
+        Task {
+            for a in Activity<TimerActivityAttributes>.activities {
+                await a.end(nil, dismissalTimeInterval: 0)
+            }
+        }
+    }
+
+    // MARK: Live Activity — the countdown follows onto the lock screen
+
+    private func startActivity(_ s: Session) {
+        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let state = TimerActivityAttributes.ContentState(
+            endDate: s.segmentStartedAt.addingTimeInterval(TimeInterval(s.plan[0].seconds)),
+            title: s.title, kind: s.plan[0].kind.rawValue, paused: false)
+        activity = try? Activity.request(attributes: TimerActivityAttributes(),
+                                         content: ActivityContent(state: state, staleDate: nil))
+    }
+
+    private func updateActivity() {
+        guard let a = activity, let s = session else { return }
+        let seg = s.plan[s.segmentIndex]
+        let end = s.segmentStartedAt.addingTimeInterval(TimeInterval(seg.seconds + s.accumulatedPauseSec))
+        let state = TimerActivityAttributes.ContentState(
+            endDate: end, title: s.title, kind: seg.kind.rawValue, paused: s.pausedAt != nil)
+        Task { await a.update(ActivityContent(state: state, staleDate: nil)) }
+    }
+
+    private func endActivity() {
+        guard let a = activity else { return }
+        let state = TimerActivityAttributes.ContentState(
+            endDate: Date(), title: session?.title ?? "Focus session", kind: "done", paused: false)
+        activity = nil
+        Task { await a.end(ActivityContent(state: state, staleDate: nil), dismissalTimeInterval: 4) }
     }
 
     /// Store-side ticking — segment transitions must never mutate state during a view update.
@@ -72,11 +109,13 @@ import TandemCore
         let B = min(480, max(10, budgetMin))
         let plan = FocusEngine.planSession(budgetMin: B, profile: profile)
         let now = Date()
-        session = Session(id: UUID().uuidString, title: title, itemID: itemID,
-                          projectID: projectID, budgetMin: B, plan: plan,
-                          segmentIndex: 0, segmentStartedAt: now, startedAt: now,
-                          pausedAt: nil, accumulatedPauseSec: 0)
+        let s = Session(id: UUID().uuidString, title: title, itemID: itemID,
+                        projectID: projectID, budgetMin: B, plan: plan,
+                        segmentIndex: 0, segmentStartedAt: now, startedAt: now,
+                        pausedAt: nil, accumulatedPauseSec: 0)
+        session = s
         persist()
+        startActivity(s)
     }
 
     // MARK: timing (FOC-5)
@@ -126,7 +165,11 @@ import TandemCore
         if s.segmentIndex >= s.plan.count {
             finish(&s, at: s.plan.isEmpty ? now : segmentEndTimes(s).last ?? now, rating: nil)
             session = nil
-        } else if moved { persist(s) }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else if moved {
+            persist(s)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()   // segment-switch cue
+        }
     }
 
     private func segmentEndTimes(_ s: Session) -> [Date] {

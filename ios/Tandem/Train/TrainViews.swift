@@ -59,6 +59,7 @@ struct TrainRootView: View {
 
 struct TrainTodayView: View {
     @Environment(TrainStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     var startPlayer: () -> Void
     @State private var tilePreview: TileReq? = nil
 
@@ -118,7 +119,7 @@ struct TrainTodayView: View {
                 } label: {
                     Text("Start workout").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 13)
-                        .background(TDC.train, in: RoundedRectangle(cornerRadius: 12))
+                        .background(TDC.train, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
             } else {
@@ -130,14 +131,15 @@ struct TrainTodayView: View {
     }
 
     private var tilesGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        let cols = sizeClass == .regular ? 5 : 2
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: cols), spacing: 10) {
             ForEach(tiles, id: \.0) { name, area, icon in
                 Button { tilePreview = TileReq(name: name, area: area, minutes: 20) } label: {
                     VStack(spacing: 8) {
                         Image(systemName: icon).font(.system(size: 24)).foregroundStyle(TDC.train)
                         Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .frame(maxWidth: .infinity).frame(height: 84)
                 }
                 .buttonStyle(.plain).tdCard()
             }
@@ -172,6 +174,7 @@ struct TilePreviewSheet: View {
     let area: TDArea?
     @State var minutes: Int
     @State private var shuffle = 0
+    @State private var expanded = Set<String>()
     var startPlayer: () -> Void
 
     var body: some View {
@@ -193,17 +196,31 @@ struct TilePreviewSheet: View {
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(slots, id: \.exercise.id) { s in
-                        HStack(spacing: 12) {
-                            TDIconBadge(systemName: "figure.strengthtraining.traditional", color: TDC.train)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.exercise.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
-                                Text("\(s.sets) sets × \(s.exercise.isHold || s.exercise.mode == .interval ? "\(s.target)s" : "\(s.target) reps")\(s.exercise.eachSide ? " each side" : "") · \(s.restSec)s rest")
-                                    .font(.system(size: 12)).foregroundStyle(TDC.text2)
+                        Button { withAnimation(.spring(duration: 0.25)) { if expanded.contains(s.exercise.id) { expanded.remove(s.exercise.id) } else { expanded.insert(s.exercise.id) } } } label: {
+                            HStack(spacing: 12) {
+                                TDIconBadge(systemName: "figure.strengthtraining.traditional", color: TDC.train)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(s.exercise.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
+                                    Text("\(s.sets) sets × \(s.exercise.isHold || s.exercise.mode == .interval ? "\(s.target)s" : "\(s.target) reps")\(s.exercise.eachSide ? " each side" : "") · \(s.restSec)s rest")
+                                        .font(.system(size: 12)).foregroundStyle(TDC.text2)
+                                    if expanded.contains(s.exercise.id) {
+                                        ForEach(s.exercise.cues.prefix(4), id: \.self) { c in
+                                            Text("· \(c)").font(.system(size: 11)).foregroundStyle(TDC.text3)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                    }
+                                }
+                                Spacer()
+                                if !s.exercise.cues.isEmpty {
+                                    Image(systemName: expanded.contains(s.exercise.id) ? "chevron.up" : "info.circle")
+                                        .font(.system(size: 12)).foregroundStyle(TDC.text3)
+                                }
                             }
-                            Spacer()
+                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 12).padding(.vertical, 10)
-                        .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10))
+                        .buttonStyle(.plain)
                     }
                     if slots.isEmpty {
                         Text("No ladders for this area with your equipment.").foregroundStyle(TDC.text2)
@@ -211,7 +228,6 @@ struct TilePreviewSheet: View {
                 }
                 .padding(20)
             }
-            .background(TDAmbient(module: .train))
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -354,7 +370,7 @@ struct TrainPlayerView: View {
                 } label: {
                     Text("Done — set \(ex.actuals.count + 1)").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 13)
-                        .background(TDC.train, in: RoundedRectangle(cornerRadius: 12))
+                        .background(TDC.train, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -393,7 +409,7 @@ struct TrainPlayerView: View {
                 Button { store.applyDecisions(declined: declined); store.finishSession(rating: nil, notes: nil); dismiss() } label: {
                     Text("Save").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 13)
-                        .background(TDC.train, in: RoundedRectangle(cornerRadius: 12))
+                        .background(TDC.train, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -423,7 +439,7 @@ struct TrainPlayerView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(10)
-                .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10))
+                .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
         .padding(14).tdCard()
@@ -440,6 +456,7 @@ struct TrainPlayerView: View {
 
 struct TrainLibraryView: View {
     @Environment(TrainStore.self) private var store
+    @State private var expanded = Set<String>()
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -453,17 +470,29 @@ struct TrainLibraryView: View {
                             Text(l.area.rawValue.capitalized).font(.system(size: 10, weight: .semibold)).foregroundStyle(TDC.train)
                         }
                         ForEach(rungs) { e in
-                            HStack(spacing: 8) {
-                                Image(systemName: e.rung == (st?.rung ?? 0) ? "circle.fill" : "circle")
-                                    .font(.system(size: 9)).foregroundStyle(e.rung == (st?.rung ?? 0) ? TDC.train : TDC.text3)
-                                Text(e.name).font(.system(size: 12))
-                                    .foregroundStyle(e.rung == (st?.rung ?? 0) ? TDC.text : TDC.text3)
-                                Spacer()
-                                if e.rung == (st?.rung ?? 0), let s = st {
-                                    Text("\(s.sets) × \(s.target)\(e.isHold ? "s" : "")")
-                                        .font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.train)
+                            Button { withAnimation(.spring(duration: 0.25)) { if expanded.contains(e.id) { expanded.remove(e.id) } else { expanded.insert(e.id) } } } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: e.rung == (st?.rung ?? 0) ? "circle.fill" : "circle")
+                                            .font(.system(size: 9)).foregroundStyle(e.rung == (st?.rung ?? 0) ? TDC.train : TDC.text3)
+                                        Text(e.name).font(.system(size: 12))
+                                            .foregroundStyle(e.rung == (st?.rung ?? 0) ? TDC.text : TDC.text3)
+                                        Spacer()
+                                        if e.rung == (st?.rung ?? 0), let s = st {
+                                            Text("\(s.sets) × \(s.target)\(e.isHold ? "s" : "")")
+                                                .font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.train)
+                                        }
+                                    }
+                                    if expanded.contains(e.id) {
+                                        ForEach(e.cues.prefix(4), id: \.self) { c in
+                                            Text("· \(c)").font(.system(size: 11)).foregroundStyle(TDC.text3)
+                                        }
+                                        .padding(.leading, 17)
+                                    }
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(14).tdCard()
@@ -491,7 +520,7 @@ struct TrainProgramView: View {
                         if let t = d?.startTime { Text(TDTime.h12(t)).font(.system(size: 12)).foregroundStyle(TDC.text3) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .background(TDC.surfaceFill).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 Text("Templates and day assignments become editable in the next pass — import/export JSON follows spec §8.")
                     .font(.system(size: 11)).foregroundStyle(TDC.text3).padding(.top, 8)

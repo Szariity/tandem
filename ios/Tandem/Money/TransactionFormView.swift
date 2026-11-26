@@ -117,8 +117,8 @@ struct TransactionFormView: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .background(TDC.surfaceFill)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(TDC.hairline, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TDC.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 HStack(spacing: 8) {
                     Text("Notes").font(.system(size: 14)).foregroundStyle(TDC.text3)
@@ -128,8 +128,8 @@ struct TransactionFormView: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .background(TDC.surfaceFill)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(TDC.hairline, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TDC.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 // carry_next for income (D21)
                 if type == .income {
@@ -142,7 +142,7 @@ struct TransactionFormView: View {
                     .tint(TDC.money)
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(TDC.surfaceFill)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
 
                 // keypad
@@ -156,7 +156,7 @@ struct TransactionFormView: View {
                         .frame(maxWidth: .infinity).frame(height: 56)
                         .background(LinearGradient(colors: canSave ? [TDModule.money.gradient.0, TDModule.money.gradient.1] : [TDC.text3, TDC.text3],
                                                    startPoint: .leading, endPoint: .trailing))
-                        .clipShape(RoundedRectangle(cornerRadius: 17))
+                        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .disabled(!canSave)
@@ -176,7 +176,6 @@ struct TransactionFormView: View {
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
-        .background(TDAmbient(module: .money))
         .onAppear {
             if accountID.isEmpty { accountID = store.defaultAccount?.id ?? "" }
         }
@@ -192,9 +191,9 @@ struct TransactionFormView: View {
                 } label: {
                     VStack(spacing: 6) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 16)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(categoryID == c.id ? TDC.money.opacity(0.14) : TDC.surfaceFill)
-                            RoundedRectangle(cornerRadius: 16)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .stroke(categoryID == c.id ? TDC.money : TDC.hairline,
                                         lineWidth: categoryID == c.id ? 2 : 1)
                             Image(systemName: c.icon)
@@ -226,7 +225,7 @@ struct TransactionFormView: View {
                         .foregroundStyle(TDC.text)
                         .padding(.horizontal, 14).padding(.vertical, 12)
                         .background(TDC.surfaceFill)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
             Image(systemName: "arrow.right").foregroundStyle(TDC.text3)
@@ -239,7 +238,7 @@ struct TransactionFormView: View {
                         .foregroundStyle(TDC.text)
                         .padding(.horizontal, 14).padding(.vertical, 12)
                         .background(TDC.surfaceFill)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
         }
@@ -262,7 +261,7 @@ struct TransactionFormView: View {
                                 .foregroundStyle(k == "." || k == "⌫" ? TDC.money : TDC.text)
                                 .frame(maxWidth: .infinity).frame(height: 52)
                                 .background(TDC.surface2.opacity(0.5))
-                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }

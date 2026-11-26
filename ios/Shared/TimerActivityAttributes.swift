@@ -1,10 +1,13 @@
 import ActivityKit
 import Foundation
 
-/// M0 Live Activity: a fixed 2-minute countdown, also used to prove
-/// Dynamic Island rendering on the iPhone.
+/// Focus-session Live Activity: the current segment's countdown on the lock
+/// screen and Dynamic Island. `paused` swaps the countdown for a Paused label.
 struct TimerActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var endDate: Date
+        var title: String
+        var kind: String   // "focus" | "break" | "done"
+        var paused: Bool
     }
 }

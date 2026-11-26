@@ -16,11 +16,11 @@ struct MoneyOverviewView: View {
                     // mosaic: two independent columns pack tight — no row-height gaps
                     HStack(alignment: .top, spacing: 12) {
                         VStack(spacing: 12) { summaryCard; dailyCalendar; upcomingCard }
-                        VStack(spacing: 12) { budgetCard; topCategoriesCard }
+                        VStack(spacing: 12) { budgetCard; topCategoriesCard; statsCard }
                     }
                 } else {
                     VStack(spacing: 12) {
-                        summaryCard; budgetCard; dailyCalendar; topCategoriesCard; upcomingCard
+                        summaryCard; statsCard; budgetCard; dailyCalendar; topCategoriesCard; upcomingCard
                     }
                 }
             }
@@ -70,6 +70,37 @@ struct MoneyOverviewView: View {
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: by the numbers — month at a glance
+
+    private var statsCard: some View {
+        let today = TLocalDate.today()
+        let isCurrent = store.month == today.yearMonth
+        let elapsed = isCurrent ? today.day : store.month.daysInMonth()
+        let spent = store.summary.spent
+        let txns = store.transactions.filter { $0.date.yearMonth == store.month && $0.type == .expense }
+        let largest = txns.map(\.amountMinor).max() ?? 0
+        let top = store.categorySpends.first
+        let dim = store.month.daysInMonth()
+        let projected = elapsed > 0 ? spent * Int64(dim) / Int64(elapsed) : 0
+        let savings = store.summary.income > 0
+            ? Double(store.summary.income - spent) / Double(store.summary.income) : 0
+        return VStack(alignment: .leading, spacing: 10) {
+            MicroLabel(text: "By the numbers")
+            HStack(alignment: .top, spacing: 10) {
+                summaryStat(elapsed > 0 ? TDMoney.zarCompactWhole(spent / Int64(elapsed)) : "—", "avg / day", TDC.text)
+                summaryStat("\(txns.count)", "transactions", TDC.text)
+                summaryStat(largest > 0 ? TDMoney.zarCompactWhole(largest) : "—", "biggest spend", TDC.text)
+            }
+            HStack(alignment: .top, spacing: 10) {
+                summaryStat(top.map { "\(Int(($0.share * 100).rounded()))% \($0.category.name)" } ?? "—", "top category", TDC.money)
+                summaryStat(TDMoney.zarCompactWhole(projected), "projected \(store.month.label.components(separatedBy: " ").first ?? "")", TDC.text2)
+                summaryStat("\(Int((savings * 100).rounded()))%", "of income kept", savings >= 0 ? TDC.positive : TDC.negative)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tdCard()
     }
 
     // MARK: budget card

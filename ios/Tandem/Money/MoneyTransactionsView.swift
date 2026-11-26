@@ -86,8 +86,8 @@ struct MoneyTransactionsView: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 11)
                 .background(TDC.surfaceFill)
-                .overlay(RoundedRectangle(cornerRadius: 13).stroke(TDC.hairline, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 13))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(TDC.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
 
                 // filter chips
                 ScrollView(.horizontal, showsIndicators: false) {
