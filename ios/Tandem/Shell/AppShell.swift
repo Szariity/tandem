@@ -174,8 +174,7 @@ struct RootView: View {
         case .plan:
             PlanRootView()
         case .focus:
-            ModulePlaceholder(module: .focus, title: "Focus",
-                              detail: "Adaptive Pomodoro engine + Live Activity timer — after Plan.")
+            FocusRootView()
         case .train:
             ModulePlaceholder(module: .train, title: "Train",
                               detail: "Ladder program + workout player — after Plan.")

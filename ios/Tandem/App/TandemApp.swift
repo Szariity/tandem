@@ -6,6 +6,7 @@ struct TandemApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var moneyStore = MoneyStore(repository: MoneyRepository.makeDefault())
     @State private var planStore = PlanStore(repo: PlanRepository.makeDefault())
+    @State private var focusStore = FocusStore(repo: FocusRepository.makeDefault())
     @State private var toastBus = ToastBus()
     @AppStorage("td_theme") private var theme = "system"
 
@@ -14,6 +15,7 @@ struct TandemApp: App {
             RootView()
                 .environment(moneyStore)
                 .environment(planStore)
+                .environment(focusStore)
                 .environment(toastBus)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
