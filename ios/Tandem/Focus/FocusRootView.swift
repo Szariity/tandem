@@ -143,8 +143,8 @@ struct FocusTimerView: View {
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(TDC.text2)
 
                     ZStack {
-                        TDRing(progress: progress(now: ctx.date), lineWidth: 12,
-                               color: isBreak ? TDC.positive : TDC.focus, size: 220)
+                        TDRing(progress: progress(now: ctx.date),
+                               color: isBreak ? TDC.positive : TDC.focus, lineWidth: 12, size: 220)
                         VStack(spacing: 2) {
                             Text(mmss(store.remaining(at: ctx.date)))
                                 .font(.system(size: 44, weight: .bold, design: .monospaced))

@@ -176,8 +176,7 @@ struct RootView: View {
         case .focus:
             FocusRootView()
         case .train:
-            ModulePlaceholder(module: .train, title: "Train",
-                              detail: "Ladder program + workout player — after Plan.")
+            TrainRootView()
         }
     }
 }
