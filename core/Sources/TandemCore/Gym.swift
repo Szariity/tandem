@@ -255,7 +255,7 @@ public enum GymEngine {
                                        ladders: [TDLadder], rungsOf: (String) -> [TDExercise],
                                        states: [String: TDLadderState],
                                        equipment: Set<String>,
-                                       lastPerformed: (String) -> TLocalDate?) -> [Slot] {
+                                       lastPerformed: @escaping (String) -> TLocalDate?) -> [Slot] {
         func usable(_ l: TDLadder) -> Bool {
             rungsOf(l.id).contains { r in r.equipment.allSatisfy { equipment.contains($0) } }
         }
