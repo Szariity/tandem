@@ -37,6 +37,7 @@ struct ContentView: View {
                 }
                 Section("Live Activity + notification") {
                     Button("Start test timer (2 min)") { startTimer() }
+                    Button("End test timer now") { endTimer() }
                     Text("Starts a Dynamic Island / lock-screen countdown and schedules a local notification with an Increment action at zero.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -52,17 +53,32 @@ struct ContentView: View {
         if let store, let v = try? store.value() { counter = v }
     }
 
+    private func endTimer() {
+        Task {
+            for activity in Activity<TimerActivityAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            status = "Test timer ended"
+        }
+    }
+
     private func startTimer() {
         let end = Date().addingTimeInterval(120)
         if ActivityAuthorizationInfo().areActivitiesEnabled {
             do {
                 let attrs = TimerActivityAttributes()
                 let state = TimerActivityAttributes.ContentState(endDate: end)
-                _ = try Activity<TimerActivityAttributes>.request(
+                let activity = try Activity<TimerActivityAttributes>.request(
                     attributes: attrs,
                     content: ActivityContent(state: state, staleDate: end)
                 )
                 status = "Live Activity running until \(end.formatted(date: .omitted, time: .shortened))"
+                // End it at zero while the app lives — iOS leaves un-ended activities
+                // sitting greyed-out otherwise. The button below covers the rest.
+                Task {
+                    try? await Task.sleep(for: .seconds(120))
+                    await activity.end(nil, dismissalPolicy: .immediate)
+                }
             } catch {
                 status = "Activity error: \(error.localizedDescription)"
             }
