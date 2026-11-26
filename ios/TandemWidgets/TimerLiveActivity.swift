@@ -31,7 +31,7 @@ struct TimerLiveActivity: Widget {
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let isBreak = context.state.kind != "focus"
-            DynamicIsland {
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
                     if context.state.paused {
                         Text("Paused").monospacedDigit().font(.title3).bold()
