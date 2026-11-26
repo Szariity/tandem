@@ -49,11 +49,9 @@ struct MoneyRootView: View {
                         })
                     case .budgets:
                         MoneyBudgetsView()
-                    case .insights, .accounts, .more:
-                        TDComingSoon(title: sub.rawValue,
-                                     detail: sub == .insights ? "Donuts, trends and the payday forecast — next slice."
-                                     : sub == .accounts ? "Account list + balances — next slice."
-                                     : "Categories, recurring rules, export — next slice.")
+                    case .insights:  MoneyInsightsView()
+                    case .accounts:  MoneyAccountsView()
+                    case .more:      MoneyMoreView()
                     }
                 }
             }
