@@ -4,10 +4,13 @@ import TandemCore
 /// Root: compact → floating tab bar; regular → sidebar layout (D18).
 struct RootView: View {
     @Environment(MoneyStore.self) private var money
+    @Environment(PlanStore.self) private var plan
+    @Environment(TrainStore.self) private var train
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var module: TDModule = .home
     @State private var form: FormRequest? = nil
+    @State private var itemForm: ItemFormRequest? = nil
     @State private var showCapture = false
     @State private var showSettings = false
     @Environment(ToastBus.self) private var toast
@@ -33,14 +36,21 @@ struct RootView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(item: $itemForm) { req in
+            ItemFormView(request: req) { plan.save($0) }
+        }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .confirmationDialog("Quick add", isPresented: $showCapture, titleVisibility: .visible) {
+            Button("Task") { itemForm = ItemFormRequest(kind: .task) }
+            Button("Event") { itemForm = ItemFormRequest(kind: .event) }
             Button("Expense") { form = FormRequest(type: .expense) }
             Button("Income") { form = FormRequest(type: .income) }
             Button("Transfer") { form = FormRequest(type: .transfer) }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Tasks, events and capture arrive with the Plan module — Money actions for now.")
+        }
+        .onAppear {
+            TDNotify.requestAuth()
+            TDNotify.reschedule(plan: plan, train: train)
         }
     }
 
@@ -170,7 +180,7 @@ struct RootView: View {
         case .home:
             HomeView(goTo: { module = $0 }, openSettings: { showSettings = true })
         case .money:
-            MoneyRootView(form: $form)
+            TDLockGate { MoneyRootView(form: $form) }
         case .plan:
             PlanRootView()
         case .focus:

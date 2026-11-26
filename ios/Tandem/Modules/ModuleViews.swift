@@ -117,6 +117,7 @@ struct SettingsView: View {
     @Environment(ToastBus.self) private var toast
     @Environment(\.dismiss) private var dismiss
     @AppStorage("td_theme") private var theme = "system"
+    @AppStorage("td_money_lock") private var moneyLock = false
 
     var body: some View {
         NavigationStack {
@@ -127,6 +128,9 @@ struct SettingsView: View {
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
                     }
+                }
+                Section("Privacy") {
+                    Toggle("Lock Money with Face ID", isOn: $moneyLock)
                 }
                 Section("Data") {
                     Button("Reload demo data") {
