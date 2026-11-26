@@ -78,10 +78,10 @@ final class TandemDatabase {
                 t.column("source", .text).notNull().defaults(to: "manual")
                 t.column("rule_id", .text)
                 t.column("carry_next", .integer).notNull().defaults(to: 0)
-                t.index(["date"])
-                t.index(["category_id", "date"])
-                t.index(["account_id", "date"])
             }
+            try db.create(index: "txn_date", on: "txn", columns: ["date"])
+            try db.create(index: "txn_cat_date", on: "txn", columns: ["category_id", "date"])
+            try db.create(index: "txn_acc_date", on: "txn", columns: ["account_id", "date"])
             try db.create(table: "budget") { t in
                 syncCols(t)
                 t.column("category_id", .text).notNull()
@@ -162,11 +162,11 @@ final class TandemDatabase {
                 t.column("completed_at", .integer)
                 t.column("sort_order", .double).notNull().defaults(to: 0)
                 t.column("source", .text).notNull().defaults(to: "manual")
-                t.index(["kind", "scheduled_date"])
-                t.index(["due_date"])
-                t.index(["series_id", "occurrence_date"])
-                t.index(["project_id"])
             }
+            try db.create(index: "item_kind_sched", on: "item", columns: ["kind", "scheduled_date"])
+            try db.create(index: "item_due", on: "item", columns: ["due_date"])
+            try db.create(index: "item_series", on: "item", columns: ["series_id", "occurrence_date"])
+            try db.create(index: "item_project", on: "item", columns: ["project_id"])
             try db.create(table: "subtask") { t in
                 syncCols(t)
                 t.column("item_id", .text).notNull()
