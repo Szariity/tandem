@@ -1,5 +1,8 @@
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import TandemCore
 
 /// Observable Plan state — repository-backed, write-through (same pattern as MoneyStore).
@@ -101,6 +104,9 @@ import TandemCore
     func complete(_ item: TDItem) {
         var i = item; i.status = "done"
         save(i)
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
     }
 
     func reopen(_ item: TDItem) {

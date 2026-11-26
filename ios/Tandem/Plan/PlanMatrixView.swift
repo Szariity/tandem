@@ -7,6 +7,7 @@ struct PlanMatrixView: View {
     @Environment(PlanStore.self) private var store
     var openForm: (ItemFormRequest) -> Void
     @State private var scope: PlanStore.PlanScope = .all
+    @State private var dropTarget: TDDQuadrant? = nil
 
     var body: some View {
         let today = TLocalDate.today()
@@ -75,9 +76,19 @@ struct PlanMatrixView: View {
             }
         }
         .padding(12)
-        .background(color.opacity(0.10))
+        .background(color.opacity(dropTarget == q ? 0.20 : 0.10))
         .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(color.opacity(0.22), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14)
+            .stroke(color.opacity(dropTarget == q ? 0.6 : 0.22), lineWidth: dropTarget == q ? 2 : 1))
+        .scaleEffect(dropTarget == q ? 1.02 : 1)
+        .animation(.spring(duration: 0.2), value: dropTarget)
+        .dropDestination(for: String.self) { ids, _ in
+            guard let id = ids.first, let item = store.items.first(where: { $0.id == id }) else { return false }
+            store.moveToQuadrant(item, q, today: TLocalDate.today())
+            return true
+        } isTargeted: { targeted in
+            dropTarget = targeted ? q : nil
+        }
     }
 
     private func taskChip(_ i: TDItem, color: Color) -> some View {
@@ -110,6 +121,7 @@ struct PlanMatrixView: View {
             Button("Edit…") { openForm(ItemFormRequest(editing: i)) }
             Button("Delete", role: .destructive) { store.delete(i) }
         }
+        .draggable(i.id)
     }
 
     private func qName(_ q: TDDQuadrant) -> String {

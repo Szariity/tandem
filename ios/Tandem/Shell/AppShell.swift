@@ -99,7 +99,7 @@ struct RootView: View {
             .foregroundStyle(module == m ? m.accent : TDC.text3)
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tdPressable)
     }
 
     private var captureButton: some View {
@@ -114,7 +114,7 @@ struct RootView: View {
             }
             .offset(y: -14)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tdPressable)
     }
 
     // MARK: iPad (regular) — collapsible sidebar (icon rail ⇆ expanded)
@@ -220,7 +220,7 @@ struct RootView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .shadow(color: module == m ? m.accent.opacity(0.4) : .clear, radius: 8, y: 3)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tdPressable)
     }
 
     // MARK: expanded (labels + sub-items)
@@ -303,7 +303,7 @@ struct RootView: View {
             .background(module == m ? m.accent.opacity(0.16) : .clear)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tdPressable)
     }
 
     @ViewBuilder

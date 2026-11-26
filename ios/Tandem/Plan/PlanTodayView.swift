@@ -9,6 +9,7 @@ struct PlanTodayView: View {
     @State private var selected = TLocalDate.today()
     @State private var agendaExpanded = false
     @State private var dragOffset: CGFloat = 0
+    @State private var timelineTargeted = false
     private let startHour = 5, endHour = 24, hourH: CGFloat = 60
 
     var body: some View {
@@ -132,6 +133,23 @@ struct PlanTodayView: View {
             }
             .padding(.horizontal, 14)
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(TDC.plan.opacity(timelineTargeted ? 0.08 : 0))
+                .animation(.easeOut(duration: 0.15), value: timelineTargeted)
+        )
+        .dropDestination(for: String.self) { ids, loc in
+            guard let id = ids.first,
+                  let item = store.items.first(where: { $0.id == id }) else { return false }
+            let clamped = min(max(0, Int(loc.y / hourH * 60)), (endHour - startHour) * 60 - 15)
+            let mins = startHour * 60 + clamped / 15 * 15
+            var i = item
+            i.scheduledDate = selected
+            i.startTime = String(format: "%02d:%02d", mins / 60, mins % 60)
+            if i.durationMin == nil { i.durationMin = i.estimateMin ?? 30 }
+            store.save(i)
+            return true
+        } isTargeted: { timelineTargeted = $0 }
     }
 
     private func offset(_ hhmm: String) -> CGFloat {
@@ -183,6 +201,7 @@ struct PlanTodayView: View {
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(TDC.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .draggable(i.id)
     }
 
     private func quadrantColor(_ i: TDItem) -> Color {
@@ -298,6 +317,7 @@ struct PlanTodayView: View {
         .padding(.horizontal, 12).padding(.vertical, 10)
         .background(inboxStyle ? TDC.surface2 : TDC.surfaceFill)
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .draggable(i.id)
     }
 
     private func projectColor(_ p: TDProject) -> Color {

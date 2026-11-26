@@ -91,7 +91,7 @@ struct HomeView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .tdCard()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.tdPressable)
 
                     // module tiles — live status lines
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
@@ -107,7 +107,7 @@ struct HomeView: View {
                                 .frame(maxWidth: .infinity).padding(.vertical, 10)
                                 .tdCard()
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.tdPressable)
                         }
                     }
                 }

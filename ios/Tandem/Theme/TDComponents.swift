@@ -35,7 +35,23 @@ struct TDCardModifier: ViewModifier {
                     .stroke(LinearGradient(colors: [TDC.hairlineTop, TDC.hairline, TDC.hairline],
                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
             )
+            .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
     }
+}
+
+/// Scale-press feedback — the app-wide "this touched me" feel.
+struct TDPressable: ButtonStyle {
+    var scale: CGFloat = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.spring(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == TDPressable {
+    static var tdPressable: TDPressable { TDPressable() }
 }
 
 extension View {
@@ -61,6 +77,7 @@ struct NumText: View {
     var body: some View {
         Text(text)
             .font(.system(size: size, weight: .bold, design: .rounded))
+            .monospacedDigit()
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
