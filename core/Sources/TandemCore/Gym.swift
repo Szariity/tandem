@@ -234,6 +234,10 @@ public enum GymEngine {
         public var sets: Int
         public var target: Int
         public var restSec: Int
+        public init(ladder: TDLadder, exercise: TDExercise, sets: Int, target: Int, restSec: Int) {
+            self.ladder = ladder; self.exercise = exercise; self.sets = sets
+            self.target = target; self.restSec = restSec
+        }
     }
 
     /// Slot count by chosen minutes: 10 → 3, 20 → 5, 35 → 7.

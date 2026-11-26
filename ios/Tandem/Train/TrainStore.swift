@@ -22,10 +22,12 @@ import TandemCore
         guard let repo else {
             let g = TDGymSeed.seed()
             ladders = g.ladders; exercises = g.exercises
-            states = Dictionary(uniqueKeysWithValues: g.ladders.map {
-                ($0.id, TDLadderState(ladderID: $0.id, rung: $0.defaultRung,
-                                      target: g.exercises.first(where: { $0.ladderID == $0.id && $0.rung == $0.defaultRung })?.lo ?? 5))
-            })
+            var st: [String: TDLadderState] = [:]
+            for l in g.ladders {
+                let lo = g.exercises.first(where: { $0.ladderID == l.id && $0.rung == l.defaultRung })?.lo ?? 5
+                st[l.id] = TDLadderState(ladderID: l.id, rung: l.defaultRung, target: lo)
+            }
+            states = st
             return
         }
         let g = repo.load()
