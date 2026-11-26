@@ -99,8 +99,12 @@ struct PlanCalendarView: View {
             let first = month.firstWeekdayMondayStart()
             let dim = month.daysInMonth()
             let rows = (first - 1 + dim + 6) / 7
+            // cap the drag so the divider can never slide under the floating tab bar —
+            // the agenda strip must keep ~1 row of room above it to stay grabbable
+            let maxShare = min(0.85, max(0.35, 1 - (bottomPad + 34) / geo.size.height))
+            let share = min(gridShare, maxShare)
             let cellH = max(sizeClass == .compact ? 44 : 60,
-                            (geo.size.height * gridShare - 22 - CGFloat(rows - 1) * 5) / CGFloat(rows))
+                            (geo.size.height * share - 22 - CGFloat(rows - 1) * 5) / CGFloat(rows))
             VStack(spacing: 8) {
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
@@ -145,7 +149,7 @@ struct PlanCalendarView: View {
                             if splitDragStart == nil { splitDragStart = gridShare }
                             var t = Transaction(); t.disablesAnimations = true
                             withTransaction(t) {
-                                gridShare = min(0.85, max(0.3,
+                                gridShare = min(maxShare, max(0.3,
                                     (splitDragStart ?? gridShare) + v.translation.height / max(1, geo.size.height)))
                             }
                         }

@@ -2,7 +2,8 @@ import Foundation
 
 /// Money is always integer minor units (cents). ZAR only in v1 (D10/D20).
 public enum TDMoney {
-    /// "R7,532.80" — comma thousands, point decimal, matching the design mocks.
+    /// "R7 532.80" — space thousands (SA style), point decimal. The separator is a
+    /// non-breaking space so an amount never wraps mid-number.
     public static func zar(_ minor: Int64) -> String {
         let neg = minor < 0
         let abs = Swift.abs(minor)
@@ -36,6 +37,8 @@ public enum TDMoney {
     /// Parse a keypad string ("45", "45.5", "45.50") to minor units. Nil if empty/invalid.
     public static func parseMinor(_ text: String) -> Int64? {
         let t = text.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "\u{00A0}", with: "")
+            .replacingOccurrences(of: " ", with: "")
         guard !t.isEmpty, t.count <= 12 else { return nil }
         let parts = t.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count <= 2 else { return nil }
@@ -53,7 +56,7 @@ public enum TDMoney {
     private static func group(_ digits: String) -> String {
         var out = ""
         for (i, ch) in digits.reversed().enumerated() {
-            if i > 0 && i % 3 == 0 { out = "," + out }
+            if i > 0 && i % 3 == 0 { out = "\u{00A0}" + out }
             out = String(ch) + out
         }
         return out

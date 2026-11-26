@@ -24,9 +24,9 @@ final class TandemCoreTests: XCTestCase {
     }
 
     func testMoneyFormat() {
-        XCTAssertEqual(TDMoney.zar(753_280), "R7,532.80")
+        XCTAssertEqual(TDMoney.zar(753_280), "R7\u{00A0}532.80")
         XCTAssertEqual(TDMoney.zar(-41_230), "\u{2212}R412.30")
-        XCTAssertEqual(TDMoney.zarSigned(3_200_000), "+R32,000.00")
+        XCTAssertEqual(TDMoney.zarSigned(3_200_000), "+R32\u{00A0}000.00")
         XCTAssertEqual(TDMoney.parseMinor("45.5"), 4_550)
         XCTAssertEqual(TDMoney.parseMinor("45"), 4_500)
         XCTAssertNil(TDMoney.parseMinor(""))

@@ -188,7 +188,7 @@ struct TDSeg<Option: Hashable>: View {
                 Button { selection = opt } label: {
                     Text(label(opt))
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(selection == opt ? (activeColor ?? TDC.text) : TDC.text3)
+                        .foregroundStyle(selection == opt ? (activeColor ?? TDC.text) : TDC.text2)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .background(selection == opt ? TDC.surface2 : .clear,

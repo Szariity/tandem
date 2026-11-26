@@ -113,11 +113,11 @@ struct RootView: View {
             .frame(height: 62)
             .tdGlass(Capsule())
             .padding(.horizontal, 12)
-            .padding(.bottom, 14)
+            .padding(.bottom, 6)
 
             // floats above the pill's glass — must render after it or the material covers it
             captureButton
-                .padding(.bottom, 26)
+                .padding(.bottom, 18)
         }
     }
 
@@ -127,7 +127,7 @@ struct RootView: View {
                 Image(systemName: m.icon).font(.system(size: 18))
                 Text(m.label).font(.system(size: 10, weight: .semibold))
             }
-            .foregroundStyle(module == m ? m.accent : TDC.text3)
+            .foregroundStyle(module == m ? m.accent : TDC.text2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
