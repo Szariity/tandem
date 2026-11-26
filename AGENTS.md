@@ -42,6 +42,17 @@ WidgetKit), sync server on Azure VM, Windows app later.
    `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO`, `DEVELOPMENT_TEAM: ""`,
    `CODE_SIGN_STYLE: Manual`.
 
+## App state (2026-11-26)
+
+1) Real app is live: Calm Glass shell (phone floating tab bar / iPad sidebar),
+   Money module slice 1 on **in-memory** demo data (`MoneyStore` in
+   `ios/Tandem/Money` — data resets on relaunch; GRDB persistence is the next
+   slice). Money logic lives in `TandemCore` (`FinanceCalc`, `TDMoney`,
+   `TDDemo` seed, `TDSuggest`) — app imports the local `core/` package.
+2) Known gaps in the slice: Insights/Accounts/More are stubs; txn edits and
+   new txns don't persist; no GRDB yet; no lock; capture sheet only offers
+   Money actions; list rows use long-press menu (custom rows, no List swipes).
+
 ## M0 results (iPad, Sideloadly free signing, 2026-11-26)
 
 1) App Group: DEAD — container MISSING, `embedded.mobileprovision` grants zero
