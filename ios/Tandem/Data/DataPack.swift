@@ -55,6 +55,8 @@ enum DataPack {
 
     /// Inserts/merges pack rows; returns how many rows were applied.
     /// Every applied row is stamped dirty=1 so it propagates on next sync.
+    /// A pack with "replace": true first wipes the synced tables — clean slate
+    /// for starter packs (demo rows are removed, not merged).
     @discardableResult
     static func importJSON(db: TandemDatabase, data: Data) throws -> Int {
         guard let doc = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -64,6 +66,9 @@ enum DataPack {
         }
         var applied = 0
         try db.write { d in
+            if (doc["replace"] as? Bool) == true {
+                for t in tables { try d.execute(sql: "DELETE FROM \(t)") }
+            }
             for t in tables {
                 guard let rows = packTables[t] else { continue }
                 let cols = (try? String.fetchAll(d, sql: "SELECT name FROM pragma_table_info(?)", arguments: [t])) ?? []
