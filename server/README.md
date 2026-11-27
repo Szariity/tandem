@@ -12,12 +12,28 @@ with an auto-renewed Let's Encrypt cert. SQLite at `/opt/tandem-sync/sync.db`.
 
 ## Endpoints
 
-All requests need `X-Sync-Key` (in `/opt/tandem-sync/.env`).
+All requests need `X-Sync-Key` (in `/opt/tandem-sync/.env`) EXCEPT the claim
+pair — pairing IS the bootstrap; the device nonce is the proof.
 
 1) `GET /sync/health` → `{ok, max_seq}`
 2) `POST /sync/push` body `{device_id, mutations:[{table,id,op,client_ts,payload}]}` → `{ok, accepted, max_seq}`
 3) `GET /sync/pull?since=N&device_id=D` → mutations with `seq > N` from *other* devices + `max_seq`
 4) `GET /sync/snapshot?device_id=D` → latest payload per (table,id) — first-attach hydration
+5) `POST /sync/claim` `{device_id, nonce}` — unauthed, registers a pending pair request (10-min expiry)
+6) `GET /sync/claim?device_id=D&nonce=N` — unauthed, `{status: pending}` or `{status: approved, key}` — the key is released ONLY to a claim matching the exact nonce
+7) `POST /sync/approve` `{device_id}` — authed; approves a pending claim (admin action)
+
+## Pairing a device (the only way the key reaches the app)
+
+The app ships with the URL pre-filled (it's just a DNS name, not a secret).
+There is no key in the binary or in git.
+
+1) On the device: Settings → Sync → **Link this device** → it polls "waiting for approval".
+2) On the VM (or from anywhere with the key): approve the claim —
+   `sudo journalctl -u tandem-sync -f` shows `sync claim pending: device <id>`, then:
+   `curl -X POST http://127.0.0.1:8420/sync/approve -H "X-Sync-Key: $(sudo grep -oP 'SYNC_KEY=\K.*' /opt/tandem-sync/.env)" -d '{"device_id":"<full id>"}'`
+3) The app picks up the key on its next poll and stores it in the iOS Keychain.
+   From then on it pushes/pulls on its own.
 
 ## Connectivity — HTTPS via Caddy (REQUIRED: iOS ATS blocks plain HTTP)
 

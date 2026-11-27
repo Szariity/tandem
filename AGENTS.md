@@ -76,8 +76,11 @@ WidgetKit), sync server on Azure VM, Windows app later.
    migration v1 — local writes stamp `dirty=1`; the engine pushes dirty rows,
    clears the flag, pulls since `sync.last_seq`, applies with LWW on
    `updated_at`. First attach (cursor 0, no dirty) hydrates via `/sync/snapshot`.
-3) Config: Settings → Sync card (server URL + key, status, Sync now). Engine
-   runs on a 30s timer + foreground + launch — no APNs so it is poll-based.
+3) Config: Settings → Sync card — server URL pre-filled (public DNS name, not
+   secret). The KEY is never in the binary/git: "Link this device" registers a
+   /sync/claim, an admin approves via /sync/approve with the real key, the app
+   polls, receives the key over TLS, stores it in the iOS Keychain. Approve
+   command is in server/README.md. Engine polls every 30s + foreground + launch.
 4) Connectivity: HTTPS via Caddy on :443 → `127.0.0.1:8420` (server is
    localhost-only; iOS ATS blocks plain HTTP anyway). Domain is the Azure
    free DNS label `tandem-sync.southafricanorth.cloudapp.azure.com` — pending

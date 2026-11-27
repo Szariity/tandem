@@ -42,32 +42,43 @@ struct SettingsView: View {
                     settingsCard(title: "Sync") {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Server URL").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text3)
-                            TextField("http://100.x.y.z:8420", text: Bindable(sync).serverURL)
+                            TextField("https://…", text: Bindable(sync).serverURL)
                                 .font(.system(size: 14, design: .monospaced)).foregroundStyle(TDC.text)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .keyboardType(.URL)
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Sync key").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text3)
-                            SecureField("paste the key from the server", text: Bindable(sync).apiKey)
-                                .font(.system(size: 14, design: .monospaced)).foregroundStyle(TDC.text)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        }
                         HStack(spacing: 12) {
-                            Button { sync.cycle() } label: {
-                                Label(sync.syncing ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
-                                    .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                                    .padding(.horizontal, 14).padding(.vertical, 9)
-                                    .background(sync.enabled ? TDC.brand1 : TDC.text3, in: Capsule())
+                            if sync.apiKey.isEmpty {
+                                Button { sync.linking ? sync.cancelLink() : sync.linkDevice() } label: {
+                                    Label(sync.linking ? "Cancel" : "Link this device",
+                                          systemImage: sync.linking ? "xmark.circle" : "link.badge.plus")
+                                        .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 14).padding(.vertical, 9)
+                                        .background(sync.linking ? TDC.text3 : TDC.brand1, in: Capsule())
+                                }
+                                .buttonStyle(.plain).disabled(sync.serverURL.isEmpty)
+                            } else {
+                                Button { sync.cycle() } label: {
+                                    Label(sync.syncing ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
+                                        .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 14).padding(.vertical, 9)
+                                        .background(sync.enabled ? TDC.brand1 : TDC.text3, in: Capsule())
+                                }
+                                .buttonStyle(.plain).disabled(!sync.enabled || sync.syncing)
+                                Button { sync.unlink() } label: {
+                                    Text("Unlink").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text3)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain).disabled(!sync.enabled || sync.syncing)
                             VStack(alignment: .leading, spacing: 2) {
                                 if let e = sync.lastError {
                                     Text(e).font(.system(size: 11)).foregroundStyle(TDC.negative).lineLimit(2)
+                                } else if sync.linking {
+                                    Text("Waiting for approval…").font(.system(size: 11)).foregroundStyle(TDC.warning)
                                 } else if let at = sync.lastSyncAt {
                                     Text("Synced \(at, style: .time)").font(.system(size: 11)).foregroundStyle(TDC.positive)
                                 } else {
-                                    Text(sync.enabled ? "Not synced yet" : "Enter URL + key to enable")
+                                    Text(sync.enabled ? "Not synced yet" : "Not linked")
                                         .font(.system(size: 11)).foregroundStyle(TDC.text3)
                                 }
                                 if sync.pending > 0 {

@@ -11,16 +11,21 @@ import UIKit
 final class SyncEngine {
     static let shared = SyncEngine()
 
+    /// Baked-in endpoint. The URL is not a secret — it's just a DNS name.
+    /// The secret (sync key) is delivered per-device via pairing and lives in Keychain.
+    static let defaultServerURL = "https://tandem-sync.southafricanorth.cloudapp.azure.com"
+
     // MARK: config + status (what Settings shows)
 
     var serverURL = "" { didSet { kvSet("sync.url", serverURL) } }
-    var apiKey = "" { didSet { kvSet("sync.key", apiKey) } }
+    var apiKey = "" { didSet { Keychain.set(apiKey) } }
     var deviceID = ""
     var lastSeq: Int64 = 0
     var lastSyncAt: Date? = nil
     var lastError: String? = nil
     var pending = 0
     var syncing = false
+    var linking = false
     var enabled: Bool { !serverURL.isEmpty && !apiKey.isEmpty }
 
     private let db: TandemDatabase?
@@ -41,7 +46,13 @@ final class SyncEngine {
         db = try? TandemDatabase()
         guard let db else { return }
         serverURL = kvGet("sync.url") ?? ""
-        apiKey = kvGet("sync.key") ?? ""
+        if serverURL.isEmpty { serverURL = SyncEngine.defaultServerURL }
+        apiKey = Keychain.get() ?? ""
+        if apiKey.isEmpty, let legacy = kvGet("sync.key"), !legacy.isEmpty {
+            apiKey = legacy                 // migrate legacy kv-stored key once
+            Keychain.set(legacy)
+            kvSet("sync.key", "")
+        }
         lastSeq = Int64(kvGet("sync.last_seq") ?? "0") ?? 0
         deviceID = kvGet("sync.device_id") ?? ""
         if deviceID.isEmpty {
@@ -81,6 +92,54 @@ final class SyncEngine {
             await MainActor.run { self.refreshPending() }
         }
     }
+
+    // MARK: pairing — "Link this device" flow (key delivered over TLS, stored in Keychain)
+
+    /// Registers a claim on the server, then polls until an admin approves it.
+    /// Nothing secret ships in the binary — the key arrives after approval.
+    func linkDevice() {
+        guard !linking, !serverURL.isEmpty else { return }
+        linking = true
+        lastError = nil
+        let nonce = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        Task { [weak self] in
+            guard let self else { return }
+            let body = try? JSONSerialization.data(withJSONObject: [
+                "device_id": self.deviceID, "nonce": nonce])
+            guard let body,
+                  await self.request(path: "/sync/claim", method: "POST", body: body, quiet: true) != nil else {
+                await MainActor.run { self.linking = false }
+                return
+            }
+            let deadline = Date().addingTimeInterval(300)
+            while Date() < deadline {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                let still = await MainActor.run { self.linking }
+                guard still else { return }
+                let poll = "/sync/claim?device_id=\(self.deviceID)&nonce=\(nonce)"
+                guard let data = await self.request(path: poll, method: "GET", quiet: true),
+                      let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                else { continue }
+                if let key = doc["key"] as? String, !key.isEmpty {
+                    await MainActor.run {
+                        self.apiKey = key
+                        self.linking = false
+                        self.lastError = nil
+                        self.cycle()
+                    }
+                    return
+                }
+            }
+            await MainActor.run {
+                self.linking = false
+                if self.apiKey.isEmpty { self.lastError = "link timed out — not approved" }
+            }
+        }
+    }
+
+    func cancelLink() { linking = false }
+
+    func unlink() { apiKey = "" }   // didSet deletes the Keychain item
 
     // MARK: kv
 
@@ -232,25 +291,52 @@ final class SyncEngine {
 
     // MARK: http
 
-    private func request(path: String, method: String, body: Data? = nil) async -> Data? {
+    private func request(path: String, method: String, body: Data? = nil, quiet: Bool = false) async -> Data? {
         guard let base = URL(string: serverURL.trimmingCharacters(in: .whitespaces)),
               let url = URL(string: path, relativeTo: base) else { return nil }
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 12
-        req.setValue(apiKey, forHTTPHeaderField: "X-Sync-Key")
+        if !apiKey.isEmpty { req.setValue(apiKey, forHTTPHeaderField: "X-Sync-Key") }
         if let body { req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.httpBody = body }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             guard (200..<300).contains(code) else {
-                await MainActor.run { self.lastError = "HTTP \(code)" }
+                if !quiet { await MainActor.run { self.lastError = "HTTP \(code)" } }
                 return nil
             }
             return data
         } catch {
-            await MainActor.run { self.lastError = error.localizedDescription }
+            if !quiet { await MainActor.run { self.lastError = error.localizedDescription } }
             return nil
         }
+    }
+}
+
+/// Single-item Keychain wrapper for the sync key — the OS vault, not a plist.
+private enum Keychain {
+    private static let q: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.tandem.sync",
+        kSecAttrAccount as String: "key",
+    ]
+
+    static func get() -> String? {
+        var item: CFTypeRef?
+        var query = q
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func set(_ value: String) {
+        SecItemDelete(q as CFDictionary)
+        guard !value.isEmpty else { return }
+        var item = q
+        item[kSecValueData as String] = Data(value.utf8)
+        SecItemAdd(item as CFDictionary, nil)
     }
 }

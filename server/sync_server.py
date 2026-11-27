@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS mutations (
     server_ts  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_mut_tbl_rid ON mutations(tbl, rid, seq);
+CREATE TABLE IF NOT EXISTS claims (
+    device_id  TEXT PRIMARY KEY,
+    nonce      TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL
+);
 """
 
 
@@ -93,10 +99,41 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _read_json(self, cap=8192):
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            n = 0
+        if n <= 0 or n > cap:
+            self._json(400, {"error": "bad body"})
+            return None
+        try:
+            return json.loads(self.rfile.read(n))
+        except (ValueError, UnicodeDecodeError):
+            self._json(400, {"error": "bad json"})
+            return None
+
     # ---- GET ----
 
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == "/sync/claim":
+            # bootstrap channel — the nonce IS the proof; no key required
+            q = parse_qs(u.query)
+            did = q.get("device_id", [""])[0]
+            nonce = q.get("nonce", [""])[0]
+            if not did or not nonce:
+                return self._json(400, {"error": "device_id + nonce required"})
+            with db() as con:
+                r = con.execute(
+                    "SELECT status FROM claims WHERE device_id = ? AND nonce = ?",
+                    (did, nonce)).fetchone()
+            if not r:
+                return self._json(404, {"error": "no claim"})
+            if r[0] == "approved":
+                return self._json(200, {"status": "approved", "key": API_KEY})
+            return self._json(200, {"status": "pending"})
+
         if u.path == "/sync/health":
             if self._deny():
                 return
@@ -144,20 +181,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == "/sync/claim":
+            return self._claim()
+        if u.path == "/sync/approve":
+            if self._deny():
+                return
+            return self._approve()
         if u.path != "/sync/push":
             return self._json(404, {"error": "not found"})
         if self._deny():
             return
-        try:
-            n = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            n = 0
-        if n <= 0 or n > MAX_BODY:
-            return self._json(400, {"error": "bad body"})
-        try:
-            doc = json.loads(self.rfile.read(n))
-        except (ValueError, UnicodeDecodeError):
-            return self._json(400, {"error": "bad json"})
+        doc = self._read_json(cap=MAX_BODY)
+        if doc is None:
+            return
 
         device = str(doc.get("device_id", ""))[:64]
         muts = doc.get("mutations")
@@ -188,6 +224,49 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(500, {"error": "store"})
 
         return self._json(200, {"ok": True, "accepted": accepted, "max_seq": mx})
+
+    # ---- pairing ----
+
+    def _claim(self):
+        doc = self._read_json()
+        if doc is None:
+            return
+        did = str(doc.get("device_id", ""))[:64]
+        nonce = str(doc.get("nonce", ""))[:128]
+        if not did or not nonce:
+            return self._json(400, {"error": "device_id + nonce required"})
+        now = int(time.time())
+        with db() as con:
+            con.execute("DELETE FROM claims WHERE status = 'pending' AND created_at < ?",
+                        (now - 600,))  # stale claims die after 10 min
+            r = con.execute("SELECT status, nonce FROM claims WHERE device_id = ?",
+                            (did,)).fetchone()
+            if r and r[0] == "approved" and r[1] == nonce:
+                return self._json(200, {"status": "approved", "key": API_KEY})
+            con.execute(
+                "INSERT INTO claims(device_id,nonce,status,created_at) VALUES(?,?,?,?)"
+                " ON CONFLICT(device_id) DO UPDATE SET nonce=excluded.nonce,"
+                " status='pending', created_at=excluded.created_at",
+                (did, nonce, "pending", now))
+        print(f"sync claim pending: device {did[:16]}", flush=True)
+        return self._json(200, {"status": "pending"})
+
+    def _approve(self):
+        doc = self._read_json()
+        if doc is None:
+            return
+        did = str(doc.get("device_id", ""))[:64]
+        if not did:
+            return self._json(400, {"error": "device_id required"})
+        with db() as con:
+            cur = con.execute(
+                "UPDATE claims SET status = 'approved' WHERE device_id = ? AND status = 'pending'",
+                (did,))
+            n = cur.rowcount
+        if n == 0:
+            return self._json(404, {"error": "no pending claim"})
+        print(f"sync claim approved: device {did[:16]}", flush=True)
+        return self._json(200, {"ok": True})
 
 
 if __name__ == "__main__":
