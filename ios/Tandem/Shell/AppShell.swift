@@ -113,11 +113,11 @@ struct RootView: View {
             .frame(height: 62)
             .tdGlass(Capsule())
             .padding(.horizontal, 12)
-            .padding(.bottom, 8)
+            .padding(.bottom, 20)
 
             // floats above the pill's glass — must render after it or the material covers it
             captureButton
-                .padding(.bottom, 20)
+                .padding(.bottom, 32)
         }
         .ignoresSafeArea(.container, edges: .bottom)
     }
