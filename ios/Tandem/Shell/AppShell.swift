@@ -113,12 +113,13 @@ struct RootView: View {
             .frame(height: 62)
             .tdGlass(Capsule())
             .padding(.horizontal, 12)
-            .padding(.bottom, 6)
+            .padding(.bottom, 8)
 
             // floats above the pill's glass — must render after it or the material covers it
             captureButton
-                .padding(.bottom, 18)
+                .padding(.bottom, 20)
         }
+        .ignoresSafeArea(.container, edges: .bottom)
     }
 
     private func tabButton(_ m: TDModule) -> some View {
