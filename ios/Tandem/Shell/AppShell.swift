@@ -24,7 +24,8 @@ struct RootView: View {
     @State private var itemForm: ItemFormRequest? = nil
     @State private var showCapture = false
     @State private var showVoice = false
-    @State private var voiceArmed = false   // swallow the tap after a long-press opens voice
+    @State private var showScan = false
+    @State private var voiceArmed = false   // swallow the tap after a long-press opens voice/scan
 
     // sidebar: committed state + live width while a finger is on it
     @AppStorage("td_sidebar_open") private var sidebarOpen = false
@@ -73,13 +74,24 @@ struct RootView: View {
                 openFullForm(p)
             }
         }
-        .sheet(isPresented: $showVoice) {
+        .sheet(isPresented: $showVoice, onDismiss: { voiceArmed = false }) {
             VoiceCaptureView(context: module) { p in
                 showVoice = false
                 openFullForm(p)
             }
         }
-        .onChange(of: showVoice) { _, v in if !v { voiceArmed = false } }
+        .sheet(isPresented: $showScan, onDismiss: { voiceArmed = false }) {
+            CameraPicker { img in
+                toast.show("Reading receipt…")
+                ReceiptScan.read(img) { r in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        form = FormRequest(type: .expense, amountMinor: r.amountMinor,
+                                           payee: r.payee, date: r.date.map { TLocalDate($0) })
+                    }
+                }
+            }
+            .ignoresSafeArea()
+        }
         .onAppear {
             TDNotify.requestAuth()
             TDNotify.reschedule(plan: plan, train: train)
@@ -159,7 +171,12 @@ struct RootView: View {
             .offset(y: -14)
         }
         .buttonStyle(.tdPressable)
-        .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; showVoice = true }
+        .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; holdCapture() }
+    }
+
+    /// Long-press "+": on Money it's the receipt camera; everywhere else, voice.
+    private func holdCapture() {
+        if module == .money { showScan = true } else { showVoice = true }
     }
 
     // MARK: iPad (regular) — floating glass sidebar, width follows the finger
@@ -217,7 +234,7 @@ struct RootView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.tdPressable)
-            .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; showVoice = true }
+            .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; holdCapture() }
             .padding(.bottom, 10)
 
             ForEach(TDModule.allCases) { m in

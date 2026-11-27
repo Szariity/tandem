@@ -50,9 +50,12 @@ struct ReceiptScan {
     }
 
     private static let moneyRe = try! NSRegularExpression(
-        pattern: #"R?\s?(\d{1,6}[.,]\d{2})"#)
+        pattern: #"R?\s?(\d[\d ]*[.,]\d{2})"#)
     private static let totalRe = try! NSRegularExpression(
-        pattern: #"(?i)total|amount\s*due|balance|to\s*pay|tender|change|visa|mastercard|card|cash"#)
+        pattern: #"(?i)total|amount\s*due|to\s*pay|balance\s*due|due"#)
+    // payment-breakdown lines are never the total itself
+    private static let skipRe = try! NSRegularExpression(
+        pattern: #"(?i)subtotal|change|tender|cash|visa|mastercard|eft|rounding|discount|loyalty|points|vat|tax"#)
     private static let dateRe = try! NSRegularExpression(
         pattern: #"\b\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b"#)
 
@@ -71,12 +74,15 @@ struct ReceiptScan {
                 out.payee = l.trimmingCharacters(in: .whitespaces)
             }
 
+            let isTotalLine = totalRe.firstMatch(in: l, range: range) != nil
+            let skip = skipRe.firstMatch(in: l, range: range) != nil && !isTotalLine
             for m in moneyRe.matches(in: l, range: range) {
                 guard let r = Range(m.range(at: 1), in: l) else { continue }
-                let s = l[r].replacingOccurrences(of: ",", with: ".")
+                let s = l[r].replacingOccurrences(of: " ", with: "")
+                    .replacingOccurrences(of: ",", with: ".")
                 guard let v = Double(s) else { continue }
-                if totalRe.firstMatch(in: l, range: range) != nil { keywordHit = max(keywordHit, v) }
-                best = max(best, v)
+                if isTotalLine { keywordHit = max(keywordHit, v) }
+                else if !skip { best = max(best, v) }
             }
 
             if out.date == nil,
