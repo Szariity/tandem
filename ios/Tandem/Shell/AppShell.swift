@@ -24,7 +24,7 @@ struct RootView: View {
     @State private var itemForm: ItemFormRequest? = nil
     @State private var showCapture = false
     @State private var showVoice = false
-    @GestureState private var pressing = false
+    @State private var voiceArmed = false   // swallow the tap after a long-press opens voice
 
     // sidebar: committed state + live width while a finger is on it
     @AppStorage("td_sidebar_open") private var sidebarOpen = false
@@ -79,6 +79,7 @@ struct RootView: View {
                 openFullForm(p)
             }
         }
+        .onChange(of: showVoice) { _, v in if !v { voiceArmed = false } }
         .onAppear {
             TDNotify.requestAuth()
             TDNotify.reschedule(plan: plan, train: train)
@@ -146,24 +147,19 @@ struct RootView: View {
     }
 
     private var captureButton: some View {
-        ZStack {
-            Circle()
-                .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 54, height: 54)
-                .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
-            Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+        Button { if !voiceArmed { showCapture = true } } label: {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 54, height: 54)
+                    .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
+                Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+            }
+            .offset(y: -14)
         }
-        .offset(y: -14)
-        .scaleEffect(pressing ? 0.9 : 1)
-        .animation(.spring(response: 0.22, dampingFraction: 0.6), value: pressing)
-        .contentShape(Circle())
-        .gesture(ExclusiveGesture(
-            LongPressGesture(minimumDuration: 0.45)
-                .updating($pressing) { s, st, _ in st = s }
-                .onEnded { _ in showVoice = true },
-            TapGesture().onEnded { showCapture = true }
-        ))
+        .buttonStyle(.tdPressable)
+        .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; showVoice = true }
     }
 
     // MARK: iPad (regular) — floating glass sidebar, width follows the finger
@@ -202,30 +198,26 @@ struct RootView: View {
             .padding(.bottom, 6)
 
             // capture — circle on the rail, grows into a pill as the bar opens
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: iconW + (innerW - iconW) * p, height: iconW)
-                    .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
-                HStack(spacing: 6) {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-                        .frame(width: iconW, height: iconW)
-                    Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
+            Button { if !voiceArmed { showCapture = true } } label: {
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: iconW + (innerW - iconW) * p, height: iconW)
+                        .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                            .frame(width: iconW, height: iconW)
+                        Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
+                    }
+                    .foregroundStyle(.white)
                 }
-                .foregroundStyle(.white)
+                .frame(width: innerW, height: iconW, alignment: .leading)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .contentShape(Rectangle())
             }
-            .frame(width: innerW, height: iconW, alignment: .leading)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .scaleEffect(pressing ? 0.94 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.6), value: pressing)
-            .contentShape(Rectangle())
-            .gesture(ExclusiveGesture(
-                LongPressGesture(minimumDuration: 0.45)
-                    .updating($pressing) { s, st, _ in st = s }
-                    .onEnded { _ in showVoice = true },
-                TapGesture().onEnded { showCapture = true }
-            ))
+            .buttonStyle(.tdPressable)
+            .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; showVoice = true }
             .padding(.bottom, 10)
 
             ForEach(TDModule.allCases) { m in
