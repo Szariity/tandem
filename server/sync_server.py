@@ -22,7 +22,7 @@ from urllib.parse import urlparse, parse_qs
 
 DB_PATH = os.environ.get("SYNC_DB", "/opt/tandem-sync/sync.db")
 API_KEY = os.environ.get("SYNC_KEY", "")
-HOST = os.environ.get("SYNC_HOST", "0.0.0.0")
+HOST = os.environ.get("SYNC_HOST", "127.0.0.1")  # TLS terminates at Caddy; never expose raw
 PORT = int(os.environ.get("SYNC_PORT", "8420"))
 MAX_BATCH = 2000
 MAX_BODY = 8 * 1024 * 1024  # 8MB — single-user payloads are KBs, this is a ceiling not a target
@@ -87,6 +87,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _deny(self):
         if not self._auth():
+            ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+            print(f"auth fail from {ip} on {self.path}", flush=True)
             self._json(401, {"error": "unauthorized"})
             return True
         return False

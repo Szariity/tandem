@@ -5,7 +5,10 @@ JSON snapshots and hands them back; all merge logic (per-record LWW on the
 row's `updated_at`) lives in the app's `SyncEngine`.
 
 Runs on the devisin Azure VM: `tandem-sync.service`, dir `/opt/tandem-sync`,
-port `8420`, SQLite at `/opt/tandem-sync/sync.db`.
+bound to `127.0.0.1:8420` (localhost only — never expose raw). TLS terminates
+at **Caddy** (`/etc/caddy/Caddyfile`), which reverse-proxies
+`https://tandem-sync.southafricanorth.cloudapp.azure.com` → `127.0.0.1:8420`
+with an auto-renewed Let's Encrypt cert. SQLite at `/opt/tandem-sync/sync.db`.
 
 ## Endpoints
 
@@ -16,19 +19,24 @@ All requests need `X-Sync-Key` (in `/opt/tandem-sync/.env`).
 3) `GET /sync/pull?since=N&device_id=D` → mutations with `seq > N` from *other* devices + `max_seq`
 4) `GET /sync/snapshot?device_id=D` → latest payload per (table,id) — first-attach hydration
 
-## Connectivity (two paths — pick one)
+## Connectivity — HTTPS via Caddy (REQUIRED: iOS ATS blocks plain HTTP)
 
-The NSG only allows port 22, so the service is not publicly reachable yet.
+Two Azure-portal steps (need Bjorn's login), then everything is automatic:
 
-1) **Tailscale (recommended, free, private)** — `tailscaled` is installed:
-   run `sudo tailscale up` on the VM (one-time auth link), install the
-   Tailscale app on iPhone/iPad, then put
-   `http://<tailscale-ip>:8420` in the app's Settings → Sync.
-   Get the IP with `tailscale ip -4`. No ports opened, no domain, WireGuard-encrypted.
-2) **NSG rule** — in the Azure portal, add an inbound rule to `vm-devisinNSG`
-   allowing TCP 8420 from your home range (`102.32.0.0/15`), then use
-   `http://4.221.170.235:8420`. Publicly exposed on that port — the sync key is
-   the only auth, so prefer Tailscale.
+1) Public IP resource → **Configuration → DNS name label** → set `tandem-sync`
+   → FQDN becomes `tandem-sync.southafricanorth.cloudapp.azure.com`
+2) `vm-devisinNSG` → **inbound rule**: TCP `443`, source `Any` (phone syncs from
+   cellular — its IP is unpredictable; open 443 is normal HTTPS posture).
+   Do NOT open 8420 — it stays localhost-only.
+
+Caddy retries cert issuance until DNS + 443 are live — no restart needed.
+App setting: `https://tandem-sync.southafricanorth.cloudapp.azure.com` + key.
+
+Security notes: the key (256-bit, constant-time compare) and all data travel
+inside TLS only; bad-key attempts are logged to journald with source IP
+(`journalctl -u tandem-sync | grep "auth fail"`). If the IPA or key leaks:
+generate a new key into `.env`, `systemctl restart tandem-sync`, update the
+app setting — no other changes needed.
 
 ## Ops
 

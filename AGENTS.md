@@ -78,10 +78,11 @@ WidgetKit), sync server on Azure VM, Windows app later.
    `updated_at`. First attach (cursor 0, no dirty) hydrates via `/sync/snapshot`.
 3) Config: Settings → Sync card (server URL + key, status, Sync now). Engine
    runs on a 30s timer + foreground + launch — no APNs so it is poll-based.
-4) Connectivity: NSG only allows :22 — service not publicly reachable. Path A
-   (recommended): Tailscale — `tailscaled` installed on the VM, needs
-   `sudo tailscale up` + Tailscale app on devices, then `http://<tailscale-ip>:8420`.
-   Path B: NSG inbound rule for :8420 + public IP. See `server/README.md`.
+4) Connectivity: HTTPS via Caddy on :443 → `127.0.0.1:8420` (server is
+   localhost-only; iOS ATS blocks plain HTTP anyway). Domain is the Azure
+   free DNS label `tandem-sync.southafricanorth.cloudapp.azure.com` — pending
+   Bjorn setting the label on the Public IP + opening TCP 443 (Any) in the
+   NSG. Caddy auto-issues/renews the LE cert once those land.
 5) NEVER touch `/opt/devisin` or restart `devisin.service` — live production bot.
 
 ## Pitfalls
