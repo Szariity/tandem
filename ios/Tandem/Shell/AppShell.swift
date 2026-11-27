@@ -23,6 +23,8 @@ struct RootView: View {
     @State private var form: FormRequest? = nil
     @State private var itemForm: ItemFormRequest? = nil
     @State private var showCapture = false
+    @State private var showVoice = false
+    @GestureState private var pressing = false
 
     // sidebar: committed state + live width while a finger is on it
     @AppStorage("td_sidebar_open") private var sidebarOpen = false
@@ -68,30 +70,38 @@ struct RootView: View {
         .sheet(isPresented: $showCapture) {
             CaptureSheet(context: module) { p in
                 showCapture = false
-                // slight delay so the capture sheet is gone before the form appears
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    switch p.kind {
-                    case .expense, .income, .transfer:
-                        form = FormRequest(type: p.kind == .income ? .income
-                                           : p.kind == .transfer ? .transfer : .expense,
-                                           amountMinor: p.amountMinor, payee: p.title,
-                                           date: p.date)
-                    default:
-                        itemForm = ItemFormRequest(date: p.minutes != nil ? p.date : nil,
-                                                   dueDate: p.minutes == nil ? p.date : nil,
-                                                   time: p.timeString,
-                                                   kind: p.kind == .event ? .event
-                                                       : p.kind == .block ? .block : .task,
-                                                   title: p.title.isEmpty ? nil : p.title)
-                    }
-                }
+                openFullForm(p)
             }
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showVoice) {
+            VoiceCaptureView(context: module) { p in
+                showVoice = false
+                openFullForm(p)
+            }
         }
         .onAppear {
             TDNotify.requestAuth()
             TDNotify.reschedule(plan: plan, train: train)
+        }
+    }
+
+    /// "Full form" escape hatch — slight delay so the capture sheet is gone first.
+    private func openFullForm(_ p: TDCaptureParse) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            switch p.kind {
+            case .expense, .income, .transfer:
+                form = FormRequest(type: p.kind == .income ? .income
+                                   : p.kind == .transfer ? .transfer : .expense,
+                                   amountMinor: p.amountMinor, payee: p.title,
+                                   date: p.date)
+            default:
+                itemForm = ItemFormRequest(date: p.minutes != nil ? p.date : nil,
+                                           dueDate: p.minutes == nil ? p.date : nil,
+                                           time: p.timeString,
+                                           kind: p.kind == .event ? .event
+                                               : p.kind == .block ? .block : .task,
+                                           title: p.title.isEmpty ? nil : p.title)
+            }
         }
     }
 
@@ -136,18 +146,24 @@ struct RootView: View {
     }
 
     private var captureButton: some View {
-        Button { showCapture = true } label: {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 54, height: 54)
-                    .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
-                Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
-            }
-            .offset(y: -14)
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 54, height: 54)
+                .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
+            Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
         }
-        .buttonStyle(.tdPressable)
+        .offset(y: -14)
+        .scaleEffect(pressing ? 0.9 : 1)
+        .animation(.spring(response: 0.22, dampingFraction: 0.6), value: pressing)
+        .contentShape(Circle())
+        .gesture(ExclusiveGesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .updating($pressing) { s, st, _ in st = s }
+                .onEnded { _ in showVoice = true },
+            TapGesture().onEnded { showCapture = true }
+        ))
     }
 
     // MARK: iPad (regular) — floating glass sidebar, width follows the finger
@@ -186,25 +202,30 @@ struct RootView: View {
             .padding(.bottom, 6)
 
             // capture — circle on the rail, grows into a pill as the bar opens
-            Button { showCapture = true } label: {
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: iconW + (innerW - iconW) * p, height: iconW)
-                        .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-                            .frame(width: iconW, height: iconW)
-                        Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
-                    }
-                    .foregroundStyle(.white)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: iconW + (innerW - iconW) * p, height: iconW)
+                    .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
+                HStack(spacing: 6) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                        .frame(width: iconW, height: iconW)
+                    Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
                 }
-                .frame(width: innerW, height: iconW, alignment: .leading)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .contentShape(Rectangle())
+                .foregroundStyle(.white)
             }
-            .buttonStyle(.tdPressable)
+            .frame(width: innerW, height: iconW, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .scaleEffect(pressing ? 0.94 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.6), value: pressing)
+            .contentShape(Rectangle())
+            .gesture(ExclusiveGesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .updating($pressing) { s, st, _ in st = s }
+                    .onEnded { _ in showVoice = true },
+                TapGesture().onEnded { showCapture = true }
+            ))
             .padding(.bottom, 10)
 
             ForEach(TDModule.allCases) { m in

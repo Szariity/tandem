@@ -25,6 +25,9 @@ targets:
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: "Unlock Tandem Money"
+        NSSpeechRecognitionUsageDescription: "Speak to add tasks, events and expenses"
+        NSMicrophoneUsageDescription: "Hear what you say to add items hands-free"
+        NSCameraUsageDescription: "Scan receipts to fill in expenses"
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:

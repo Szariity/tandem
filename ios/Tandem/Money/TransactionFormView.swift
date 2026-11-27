@@ -20,6 +20,8 @@ struct TransactionFormView: View {
     @State private var carryNext: Bool
     @State private var showDatePicker = false
     @State private var suggested: String? = nil
+    @State private var showScan = false
+    @State private var scanning = false
 
     init(request: FormRequest) {
         self.request = request
@@ -93,6 +95,26 @@ struct TransactionFormView: View {
                         Button("Yesterday") { date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date() }
                         Button("Pick date…") { showDatePicker.toggle() }
                     } label: { TDChip(title: "\(TLocalDate(date).shortLabel()) ▾", selected: true, accent: TDC.money) }
+                    if type != .transfer && !isEditing {
+                        Button { showScan = true } label: {
+                            TDChip(title: scanning ? "Scanning…" : "Scan receipt", selected: true, accent: TDC.money)
+                        }
+                        .buttonStyle(.plain).disabled(scanning)
+                    }
+                }
+                .sheet(isPresented: $showScan) {
+                    CameraPicker { img in
+                        scanning = true
+                        ReceiptScan.read(img) { r in
+                            DispatchQueue.main.async {
+                                if let p = r.payee { payee = p }
+                                if let a = r.amountMinor { amountText = String(format: "%.2f", Double(a) / 100) }
+                                if let d = r.date { date = d }
+                                scanning = false
+                            }
+                        }
+                    }
+                    .ignoresSafeArea()
                 }
 
                 if showDatePicker {

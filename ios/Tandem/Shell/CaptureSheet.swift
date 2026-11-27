@@ -12,26 +12,37 @@ struct CaptureSheet: View {
     let context: TDModule
     var onFullForm: (TDCaptureParse) -> Void
 
-    @State private var text = ""
-    @State private var kind: TDCaptureKind
+    @State private var text: String
+    @State private var kindOverride: TDCaptureKind? = nil   // nil = auto-detect
+    @State private var showVoice = false
     @FocusState private var focused: Bool
 
-    init(context: TDModule, onFullForm: @escaping (TDCaptureParse) -> Void) {
+    init(context: TDModule, initialText: String = "",
+         onFullForm: @escaping (TDCaptureParse) -> Void) {
         self.context = context
         self.onFullForm = onFullForm
-        _kind = State(initialValue: CaptureSheet.defaultKind(for: context))
+        _text = State(initialValue: initialText)
     }
 
     static func defaultKind(for m: TDModule) -> TDCaptureKind {
         switch m {
         case .plan: return .task
         case .money: return .expense
-        default: return .auto
+        default: return .task
         }
     }
 
+    private static let swipableKinds: [TDCaptureKind] = [.task, .event, .block, .expense, .income, .transfer]
+
+    /// What's shown at the top: manual override, else auto-resolved (or the
+    /// context default while the field is still empty).
+    private var shown: TDCaptureKind {
+        let k = kindOverride ?? (text.isEmpty ? CaptureSheet.defaultKind(for: context) : parsed.kind)
+        return k == .auto ? .task : k
+    }
+
     private var parsed: TDCaptureParse {
-        TDCapture.parse(text, preferred: kind, today: .today())
+        TDCapture.parse(text, preferred: kindOverride ?? .auto, today: .today())
     }
     private var canSave: Bool {
         switch parsed.kind {
@@ -43,24 +54,28 @@ struct CaptureSheet: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            // type chips
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(TDCaptureKind.allCases, id: \.self) { k in
-                        Button { kind = k } label: {
-                            TDChip(title: k.label, selected: kind == k,
-                                   accent: k == .auto ? TDC.brand1 : tint(k))
-                        }
-                        .buttonStyle(.plain)
-                    }
+            // type selector — one label, swipe left/right to change
+            HStack(spacing: 0) {
+                Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).foregroundStyle(TDC.text3)
+                Spacer()
+                VStack(spacing: 2) {
+                    Text(shown.label.uppercased())
+                        .font(.system(size: 16, weight: .bold, design: .rounded)).tracking(1.6)
+                        .foregroundStyle(tint(shown))
+                        .contentTransition(.numericText())
+                    Text(kindOverride == nil ? "auto · swipe to change"
+                                             : "swipe to change · tap for auto")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(TDC.text3)
                 }
-                .padding(.horizontal, 20)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(TDC.text3)
             }
-
-            Text("Opened from \(context.label) — defaulted to \(CaptureSheet.defaultKind(for: context) == .auto ? "Auto detect" : CaptureSheet.defaultKind(for: context).label) · switch anytime")
-                .font(.system(size: 12)).foregroundStyle(TDC.text3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 22)
+            .padding(.horizontal, 34).padding(.vertical, 6)
+            .contentShape(Rectangle())
+            .onTapGesture { kindOverride = nil }
+            .gesture(DragGesture(minimumDistance: 24).onEnded { v in
+                if v.translation.width < 0 { cycleKind(1) } else if v.translation.width > 0 { cycleKind(-1) }
+            })
 
             // the one field — "coffee R45 cash", "dentist friday 2pm"
             HStack(spacing: 10) {
@@ -69,7 +84,10 @@ struct CaptureSheet: View {
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit { if canSave { save() } }
-                Image(systemName: "mic").font(.system(size: 15)).foregroundStyle(TDC.text3)
+                Button { showVoice = true } label: {
+                    Image(systemName: "mic").font(.system(size: 15)).foregroundStyle(TDC.brand1)
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
             .tdGlass(radius: 16, interactive: true)
@@ -106,11 +124,23 @@ struct CaptureSheet: View {
         }
         .padding(.top, 10).padding(.bottom, 20)
         .animation(.spring(duration: 0.3), value: text.isEmpty)
+        .presentationDetents([.height(text.trimmingCharacters(in: .whitespaces).isEmpty ? 310 : 470)])
+        .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showVoice) {
+            VoiceCaptureView(context: context, onFullForm: onFullForm)
+        }
         .onAppear { focused = true }
     }
 
+    private func cycleKind(_ dir: Int) {
+        let kinds = CaptureSheet.swipableKinds
+        let i = kinds.firstIndex(of: shown) ?? 0
+        kindOverride = kinds[(i + dir + kinds.count) % kinds.count]
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
     private var placeholder: String {
-        switch kind {
+        switch shown {
         case .expense: return "coffee R45 cash"
         case .income: return "+500 refund takealot"
         case .event: return "lunch with Steven friday 12:30"
