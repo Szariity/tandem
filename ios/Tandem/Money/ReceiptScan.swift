@@ -9,7 +9,7 @@ struct ReceiptScanner: UIViewControllerRepresentable {
     var onImages: ([UIImage]) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    static var supported: Bool { VNDocumentCameraViewController.isSupported() }
+    static var supported: Bool { VNDocumentCameraViewController.isSupported }
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let c = VNDocumentCameraViewController()
