@@ -126,7 +126,7 @@ struct SettingsView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .fileImporter(isPresented: $showImporter, types: [.json]) { result in
+                        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
                             guard let db = packDB, case .success(let url) = result else { return }
                             let ok = url.startAccessingSecurityScopedResource()
                             defer { if ok { url.stopAccessingSecurityScopedResource() } }
