@@ -1,8 +1,39 @@
 import SwiftUI
 import Vision
+import VisionKit
 import UIKit
 
-/// Camera sheet for receipt photos (falls back to library where there's no camera).
+/// Apple's document scanner — detects the slip's edges and snaps it on its own,
+/// no shutter press. Review strip + Save still appear (that part is Apple's UI).
+struct ReceiptScanner: UIViewControllerRepresentable {
+    var onImages: ([UIImage]) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    static var supported: Bool { VNDocumentCameraViewController.isSupported() }
+
+    func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
+        let c = VNDocumentCameraViewController()
+        c.delegate = context.coordinator
+        return c
+    }
+    func updateUIViewController(_ uiViewController: VNDocumentCameraViewController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+        let parent: ReceiptScanner
+        init(_ p: ReceiptScanner) { parent = p }
+        func documentCameraViewController(_ controller: VNDocumentCameraViewController,
+                                          didFinishWith scan: VNDocumentCameraScan) {
+            parent.onImages((0..<scan.pageCount).map { scan.imageOfPage(at: $0) })
+            parent.dismiss()
+        }
+        func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) { parent.dismiss() }
+        func documentCameraViewController(_ controller: VNDocumentCameraViewController,
+                                          didFailWithError error: Error) { parent.dismiss() }
+    }
+}
+
+/// Camera sheet for receipt photos — fallback for devices without the document scanner.
 struct CameraPicker: UIViewControllerRepresentable {
     var onImage: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -34,6 +65,20 @@ struct ReceiptScan {
     var payee: String? = nil
     var amountMinor: Int64? = nil
     var date: Date? = nil
+
+    /// OCR every scanned page; prefer the first result that found an amount.
+    static func readBest(_ images: [UIImage], completion: @escaping (ReceiptScan) -> Void) {
+        guard !images.isEmpty else { completion(ReceiptScan()); return }
+        var results: [ReceiptScan] = [], left = images.count
+        for img in images {
+            read(img) { r in
+                results.append(r); left -= 1
+                if left == 0 {
+                    completion(results.first { $0.amountMinor != nil } ?? results[0])
+                }
+            }
+        }
+    }
 
     static func read(_ image: UIImage, completion: @escaping (ReceiptScan) -> Void) {
         guard let cg = image.cgImage else { completion(ReceiptScan()); return }

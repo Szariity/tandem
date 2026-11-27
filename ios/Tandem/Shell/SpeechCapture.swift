@@ -17,32 +17,10 @@ struct VoiceCaptureView: View {
         if finished {
             CaptureSheet(context: context, initialText: rec.transcript, onFullForm: onFullForm)
         } else {
-            VStack(spacing: 20) {
-                ZStack {
-                    Circle()
-                        .fill(TDC.brand1.opacity(0.16))
-                        .frame(width: 118, height: 118)
-                        .scaleEffect(rec.listening ? 1.18 : 1.0)
-                        .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true),
-                                   value: rec.listening)
-                    Circle()
-                        .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 76, height: 76)
-                        .shadow(color: TDC.brand2.opacity(0.45), radius: 12, y: 4)
-                    Image(systemName: "mic.fill").font(.system(size: 30)).foregroundStyle(.white)
-                }
-                .padding(.top, 8)
-
-                Text(rec.denied
-                     ? "Microphone or speech access is off — enable it in Settings"
-                     : (rec.transcript.isEmpty ? "Listening…" : rec.transcript))
-                    .font(.system(size: rec.transcript.isEmpty ? 14 : 17, weight: .medium))
-                    .foregroundStyle(rec.denied ? TDC.negative : (rec.transcript.isEmpty ? TDC.text3 : TDC.text))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 28)
-
+            VStack(spacing: 18) {
+                micStage
+                statusLine
+                    .frame(minHeight: 64)
                 HStack(spacing: 10) {
                     Button { dismiss() } label: {
                         Text("Cancel").font(.system(size: 15, weight: .semibold))
@@ -56,7 +34,7 @@ struct VoiceCaptureView: View {
                         rec.stop()
                         finished = true
                     } label: {
-                        Text("Done").font(.system(size: 15, weight: .bold))
+                        Text(rec.listening ? "Done" : "Continue").font(.system(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity).padding(.vertical, 13)
                             .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
@@ -70,8 +48,8 @@ struct VoiceCaptureView: View {
                 }
                 .padding(.horizontal, 24)
             }
-            .padding(.bottom, 24)
-            .presentationDetents([.height(340)])
+            .padding(.bottom, 22)
+            .presentationDetents([.height(400)])
             .presentationDragIndicator(.visible)
             .onAppear { Task { await rec.start() } }
             .onChange(of: rec.listening) { _, l in
@@ -80,6 +58,84 @@ struct VoiceCaptureView: View {
             .onDisappear { rec.stop() }
         }
     }
+
+    /// Mic stage: spinning loader while the engine warms up, ripples once live.
+    private var micStage: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { i in
+                Circle()
+                    .stroke(TDC.brand1.opacity(0.30), lineWidth: 2)
+                    .frame(width: 96 + CGFloat(i) * 24, height: 96 + CGFloat(i) * 24)
+                    .scaleEffect(rec.listening ? 1.05 : 0.88)
+                    .opacity(rec.listening ? 1 : 0)
+                    .animation(
+                        rec.listening
+                            ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true).delay(Double(i) * 0.16)
+                            : .easeOut(duration: 0.25),
+                        value: rec.listening)
+            }
+            Circle()
+                .fill(TDC.brand1.opacity(0.16))
+                .frame(width: 112, height: 112)
+            Circle()
+                .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 74, height: 74)
+                .shadow(color: TDC.brand2.opacity(0.45), radius: 12, y: 4)
+            Group {
+                if rec.denied || rec.micError {
+                    Image(systemName: "mic.slash.fill").font(.system(size: 29))
+                } else if !rec.listening {
+                    ProgressView().scaleEffect(1.25)
+                } else {
+                    Image(systemName: "mic.fill").font(.system(size: 29))
+                }
+            }
+            .foregroundStyle(.white)
+        }
+        .frame(height: 148)
+    }
+
+    private var statusLine: some View {
+        Group {
+            if rec.denied {
+                Text("Microphone or speech access is off — enable it in Settings, then try again")
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.negative)
+            } else if rec.micError {
+                Text("Couldn't start the microphone — close and try again")
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.negative)
+            } else if !rec.listening && rec.transcript.isEmpty {
+                Text("Warming up the mic…")
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text3)
+            } else if rec.listening && rec.transcript.isEmpty {
+                VStack(spacing: 5) {
+                    HStack(spacing: 7) {
+                        LiveDot()
+                        Text("Listening").font(.system(size: 16, weight: .bold)).foregroundStyle(TDC.brand1)
+                    }
+                    Text("say something like “coffee R45 cash”")
+                        .font(.system(size: 12)).foregroundStyle(TDC.text3)
+                }
+            } else {
+                Text(rec.transcript)
+                    .font(.system(size: 17, weight: .medium)).foregroundStyle(TDC.text)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 28)
+    }
+}
+
+/// Little blinking "recording" dot next to the Listening label.
+private struct LiveDot: View {
+    @State private var on = false
+    var body: some View {
+        Circle().fill(TDC.brand1).frame(width: 8, height: 8)
+            .scaleEffect(on ? 1.4 : 0.8).opacity(on ? 1 : 0.45)
+            .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: on)
+            .onAppear { on = true }
+    }
 }
 
 /// On-device speech-to-text. en-ZA first, device-only when supported — nothing
@@ -87,7 +143,8 @@ struct VoiceCaptureView: View {
 final class SpeechRecognizer: ObservableObject {
     @Published var transcript = ""
     @Published var listening = false
-    @Published var denied = false
+    @Published var denied = false      // permissions off
+    @Published var micError = false    // engine/session failed to start
 
     private var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-ZA")) ?? SFSpeechRecognizer()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -109,7 +166,7 @@ final class SpeechRecognizer: ObservableObject {
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
         } catch {
-            await MainActor.run { self.denied = true }; return
+            await MainActor.run { self.micError = true }; return
         }
 
         let req = SFSpeechAudioBufferRecognitionRequest()
@@ -138,7 +195,7 @@ final class SpeechRecognizer: ObservableObject {
             try engine.start()
             await MainActor.run { self.listening = true }
         } catch {
-            await MainActor.run { self.denied = true }
+            await MainActor.run { self.micError = true }
         }
     }
 

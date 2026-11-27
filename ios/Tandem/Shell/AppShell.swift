@@ -81,16 +81,11 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showScan, onDismiss: { voiceArmed = false }) {
-            CameraPicker { img in
-                toast.show("Reading receipt…")
-                ReceiptScan.read(img) { r in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                        form = FormRequest(type: .expense, amountMinor: r.amountMinor,
-                                           payee: r.payee, date: r.date.map { TLocalDate($0) })
-                    }
-                }
+            if ReceiptScanner.supported {
+                ReceiptScanner { imgs in finishScan(imgs) }.ignoresSafeArea()
+            } else {
+                CameraPicker { img in finishScan([img]) }.ignoresSafeArea()
             }
-            .ignoresSafeArea()
         }
         .onAppear {
             TDNotify.requestAuth()
@@ -177,6 +172,17 @@ struct RootView: View {
     /// Long-press "+": on Money it's the receipt camera; everywhere else, voice.
     private func holdCapture() {
         if module == .money { showScan = true } else { showVoice = true }
+    }
+
+    /// After the camera sheet closes, OCR -> prefill an expense form.
+    private func finishScan(_ images: [UIImage]) {
+        toast.show("Reading receipt…")
+        ReceiptScan.readBest(images) { r in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                form = FormRequest(type: .expense, amountMinor: r.amountMinor,
+                                   payee: r.payee, date: r.date.map { TLocalDate($0) })
+            }
+        }
     }
 
     // MARK: iPad (regular) — floating glass sidebar, width follows the finger
