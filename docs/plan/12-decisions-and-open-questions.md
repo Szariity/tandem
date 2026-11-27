@@ -9,7 +9,7 @@ This file wins over every other document when they disagree. Agents: do not reli
 3) **D3 Platforms**: iOS + iPadOS first (one universal app). Windows later. No Android, no web in v1.
 4) **D4 iOS tech**: native SwiftUI, iOS 17+, GRDB/SQLite, WidgetKit, XcodeGen. Reason: widgets and Live Activities require native code; this matches the proven build pipeline.
 5) **D5 Build and install**: unsigned IPA built by GitHub Actions (macOS runner), installed with Sideloadly on a free Apple ID. No Mac, no paid developer account, no App Store. Consequences accepted: 7-day re-sign, no push notifications, no iCloud.
-6) **D6 Sync**: self-hosted server on Bjorn's Azure VM (Node + SQLite), schema-agnostic record sync, per-device tokens via pairing code, HTTPS via Caddy.
+6) **D6 Sync**: self-hosted server on Bjorn's Azure VM (Python stdlib + SQLite, deployed `tandem-sync.service`, `server/`), schema-agnostic mutation-log sync, pairing-code device auth, HTTPS via Caddy on the Azure DNS label.
 7) **D7 Conflict policy**: last-write-wins for ordinary data; money tables never auto-resolved (review screen); edit beats delete; server keeps 180 days of overwritten/rejected versions.
 8) **D8 Single user**: no accounts, no sharing, no monetisation.
 9) **D9 Finance source**: manual entry (+ CSV import later). No bank feeds.
@@ -27,10 +27,15 @@ This file wins over every other document when they disagree. Agents: do not reli
 21) **D21 Budget period**: calendar months. Income has a "Counts for next month's budget" flag (`carry_next`, default ON) so month-end pay funds the next month's allocation (`03-finance.md` §2.12).
 22) **D22 App lock**: yes — passcode + biometrics (Face ID on the iPhone, Touch ID on the iPad). Scope defaults to Money only; whole-app lock is a setting (`01-architecture.md` §11).
 23) **D23 Notifications**: per-device settings — master switch plus per-category toggles; first-run presets: iPhone all on, iPad Focus boundaries + Bills (`04-planner.md` §7.6).
-24) **D24 Fresh start**: nothing is imported or inherited from any previous project. New app, new data, new design.
+24) **D24 Fresh start**: ~~nothing is imported~~ SUPERSEDED by D28.
 25) **D25 Devices confirmed**: iPhone on iOS 27 (has Dynamic Island and the Action Button), iPad on iPadOS 26 — both satisfy the iOS 17 minimum.
 26) **D26 Shortcuts**: Tandem exposes App Intents to the iOS Shortcuts app so Bjorn can assign the Action Button himself (`08-widgets-notifications.md` §7).
 27) **D27 Widgets on hold** (2026-11-26, Bjorn): build NO widget features until the signing question is settled — free signing confirmed dead for App Groups (R1), paid developer account ($99/yr) would restore the original design plus push. Widget code may stay in the repo but is excluded from the UI milestone scope; notifications and Live Activities stay in.
+28) **D28 Import real data** (2026-11-27, Bjorn — supersedes D24): Bjorn's real data IS imported via the Settings → Data "Export / import pack" mechanism (`DataPack`). Import marks rows `dirty` so they propagate to linked devices through sync.
+29) **D29 No habit engine** (2026-11-27, Bjorn): Tandem does NOT get HexPlanner-style habit/routine tracking. Routines stay schema-only (no UI). HexPlanner habits are NOT imported.
+30) **D30 Receipt photos → planned** (2026-11-27, Bjorn): moved off the Later list. On-device Vision OCR reads merchant/total/date from a receipt photo; `payee_memory` learns merchant→category (e.g. Checkers → groceries).
+31) **D31 Bodyweight/measurements → planned** (2026-11-27, Bjorn): moved off the Later list. New table + a Train surface.
+32) **D32 Calendar = one-way pull** (2026-11-27, Bjorn — confirms D16): Tandem only READS external calendars (EventKit covers iCloud/Gmail/Exchange-Teams — whatever the device's Calendar shows). No write-back, no two-way sync. Windows client pulls via its own path later.
 
 ## 2. Open questions and their status
 

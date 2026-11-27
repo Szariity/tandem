@@ -1,5 +1,6 @@
 import SwiftUI
 import TandemCore
+import UniformTypeIdentifiers
 
 // MARK: - Settings — full page in the app design language
 
@@ -10,6 +11,9 @@ struct SettingsView: View {
     @Environment(SyncEngine.self) private var sync
     @AppStorage("td_theme") private var theme = "system"
     @AppStorage("td_money_lock") private var moneyLock = false
+    @State private var packURL: URL? = nil
+    @State private var showImporter = false
+    @State private var packDB: TandemDatabase? = try? TandemDatabase()
 
     var body: some View {
         ZStack {
@@ -104,14 +108,39 @@ struct SettingsView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        HStack(spacing: 12) {
-                            Image(systemName: "square.and.arrow.up").font(.system(size: 16)).foregroundStyle(TDC.text3).frame(width: 26)
-                            Text("Export / import pack").font(.system(size: 15)).foregroundStyle(TDC.text3)
-                            Spacer()
-                            Text("soon").font(.system(size: 11, weight: .bold)).foregroundStyle(TDC.text3)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(TDC.surface2, in: Capsule())
+                        if let packURL {
+                            ShareLink(item: packURL) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "square.and.arrow.up").font(.system(size: 16)).foregroundStyle(TDC.brand1).frame(width: 26)
+                                    Text("Export pack").font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                                    Spacer()
+                                }
+                            }
+                            .buttonStyle(.plain)
                         }
+                        Button { showImporter = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "square.and.arrow.down").font(.system(size: 16)).foregroundStyle(TDC.brand1).frame(width: 26)
+                                Text("Import pack").font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .fileImporter(isPresented: $showImporter, types: [.json]) { result in
+                            guard let db = packDB, case .success(let url) = result else { return }
+                            let ok = url.startAccessingSecurityScopedResource()
+                            defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                            if let data = try? Data(contentsOf: url),
+                               let n = try? DataPack.importJSON(db: db, data: data) {
+                                toast.show("Imported \(n) rows — syncing…")
+                                sync.cycle()
+                            } else {
+                                toast.show("Import failed — not a Tandem pack")
+                            }
+                        }
+                    }
+                    .onAppear {
+                        if let db = packDB { packURL = try? DataPack.writeExportFile(db: db) }
                     }
 
                     settingsCard(title: "About") {
