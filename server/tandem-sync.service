@@ -1,0 +1,20 @@
+[Unit]
+Description=Tandem sync server (single-user mutation log)
+After=network.target
+
+[Service]
+Type=simple
+User=tandemsync
+WorkingDirectory=/opt/tandem-sync
+Environment=SYNC_DB=/opt/tandem-sync/sync.db
+Environment=SYNC_HOST=0.0.0.0
+Environment=SYNC_PORT=8420
+EnvironmentFile=/opt/tandem-sync/.env
+ExecStart=/usr/bin/python3 /opt/tandem-sync/sync_server.py
+Restart=on-failure
+RestartSec=3
+# tiny footprint — the service should never exceed ~80MB
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

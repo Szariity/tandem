@@ -12,6 +12,10 @@ struct TandemApp: App {
     @State private var navBus = NavBus()
     @AppStorage("td_theme") private var theme = "system"
 
+    init() {
+        SyncEngine.shared.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -21,6 +25,7 @@ struct TandemApp: App {
                 .environment(trainStore)
                 .environment(toastBus)
                 .environment(navBus)
+                .environment(SyncEngine.shared)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
     }

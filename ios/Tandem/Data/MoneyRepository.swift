@@ -177,7 +177,7 @@ final class MoneyRepository {
         try d.execute(sql: """
             INSERT INTO budget (id, created_at, updated_at, category_id, period, limit_minor, repeats)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(category_id, period) DO UPDATE SET limit_minor = excluded.limit_minor, updated_at = excluded.updated_at
+            ON CONFLICT(category_id, period) DO UPDATE SET limit_minor = excluded.limit_minor, updated_at = excluded.updated_at, dirty = 1
             """, arguments: [b.id, TandemDatabase.now(), TandemDatabase.now(),
                              b.categoryID, b.period, b.limitMinor, b.repeats ? 1 : 0])
     }

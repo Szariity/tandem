@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(MoneyStore.self) private var money
     @Environment(PlanStore.self) private var plan
     @Environment(ToastBus.self) private var toast
+    @Environment(SyncEngine.self) private var sync
     @AppStorage("td_theme") private var theme = "system"
     @AppStorage("td_money_lock") private var moneyLock = false
 
@@ -36,6 +37,47 @@ struct SettingsView: View {
                             }
                         }
                         .tint(TDC.money)
+                    }
+
+                    settingsCard(title: "Sync") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Server URL").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text3)
+                            TextField("http://100.x.y.z:8420", text: Bindable(sync).serverURL)
+                                .font(.system(size: 14, design: .monospaced)).foregroundStyle(TDC.text)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .keyboardType(.URL)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Sync key").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text3)
+                            SecureField("paste the key from the server", text: Bindable(sync).apiKey)
+                                .font(.system(size: 14, design: .monospaced)).foregroundStyle(TDC.text)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
+                        HStack(spacing: 12) {
+                            Button { sync.cycle() } label: {
+                                Label(sync.syncing ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .background(sync.enabled ? TDC.brand1 : TDC.text3, in: Capsule())
+                            }
+                            .buttonStyle(.plain).disabled(!sync.enabled || sync.syncing)
+                            VStack(alignment: .leading, spacing: 2) {
+                                if let e = sync.lastError {
+                                    Text(e).font(.system(size: 11)).foregroundStyle(TDC.negative).lineLimit(2)
+                                } else if let at = sync.lastSyncAt {
+                                    Text("Synced \(at, style: .time)").font(.system(size: 11)).foregroundStyle(TDC.positive)
+                                } else {
+                                    Text(sync.enabled ? "Not synced yet" : "Enter URL + key to enable")
+                                        .font(.system(size: 11)).foregroundStyle(TDC.text3)
+                                }
+                                if sync.pending > 0 {
+                                    Text("\(sync.pending) change\(sync.pending == 1 ? "" : "s") waiting")
+                                        .font(.system(size: 11)).foregroundStyle(TDC.warning)
+                                }
+                            }
+                        }
+                        Text("This device: \(sync.deviceID.prefix(8))… · log at \(sync.lastSeq)")
+                            .font(.system(size: 10)).foregroundStyle(TDC.text3)
                     }
 
                     settingsCard(title: "Data") {

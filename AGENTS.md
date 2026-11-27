@@ -64,6 +64,26 @@ WidgetKit), sync server on Azure VM, Windows app later.
    path unverified — write target (app group) is moot anyway.
 4) App DB now lives in the app's private container; widgets deferred per D27.
 
+## Sync (2026-11-27)
+
+1) Server: `server/sync_server.py` — Python stdlib append-only mutation log,
+   opaque to payloads. Deployed on the devisin Azure VM as `tandem-sync.service`
+   (`/opt/tandem-sync`, port 8420, sqlite `sync.db`). Deploy: `server/deploy.sh`.
+   Key lives in `/opt/tandem-sync/.env` (`SYNC_KEY`, root 600) — read with
+   `sudo grep -oP 'SYNC_KEY=\K.*' /opt/tandem-sync/.env`.
+2) Client: `ios/Tandem/Sync/SyncEngine.swift` (singleton, `.environment`d).
+   Every synced table has `dirty`/`updated_at`/`deleted_at`/`rev` columns from
+   migration v1 — local writes stamp `dirty=1`; the engine pushes dirty rows,
+   clears the flag, pulls since `sync.last_seq`, applies with LWW on
+   `updated_at`. First attach (cursor 0, no dirty) hydrates via `/sync/snapshot`.
+3) Config: Settings → Sync card (server URL + key, status, Sync now). Engine
+   runs on a 30s timer + foreground + launch — no APNs so it is poll-based.
+4) Connectivity: NSG only allows :22 — service not publicly reachable. Path A
+   (recommended): Tailscale — `tailscaled` installed on the VM, needs
+   `sudo tailscale up` + Tailscale app on devices, then `http://<tailscale-ip>:8420`.
+   Path B: NSG inbound rule for :8420 + public IP. See `server/README.md`.
+5) NEVER touch `/opt/devisin` or restart `devisin.service` — live production bot.
+
 ## Pitfalls
 
 1) Repo lives at `C:\dev\tandem`, deliberately OUTSIDE OneDrive — OneDrive has
