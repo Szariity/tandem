@@ -118,4 +118,35 @@ final class TandemCoreTests: XCTestCase {
         XCTAssertNil(p.date)
         XCTAssertEqual(p.title, "Call mom")
     }
+
+    func testCaptureAtHour() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        // "lunch at 1" said at 10:00 → 13:00 today (small hours prefer PM)
+        var p = TDCapture.parse("lunch with emily at 1", preferred: .auto, today: today,
+                                nowMinutes: 10 * 60)
+        XCTAssertEqual(p.kind, .event)
+        XCTAssertEqual(p.minutes, 13 * 60)
+        XCTAssertEqual(p.title, "Lunch with emily")
+        // same phrase said at 15:00 → tomorrow 13:00
+        p = TDCapture.parse("lunch with emily at 1", preferred: .auto, today: today,
+                            nowMinutes: 15 * 60)
+        XCTAssertEqual(p.minutes, 13 * 60)
+        XCTAssertEqual(p.date, today.addDays(1))
+        // "at 9" at 08:00 → 09:00 today; at 22:00 → 09:00 tomorrow
+        p = TDCapture.parse("meet at 9", preferred: .auto, today: today, nowMinutes: 8 * 60)
+        XCTAssertEqual(p.minutes, 9 * 60)
+        XCTAssertNil(p.date)
+        p = TDCapture.parse("meet at 9", preferred: .auto, today: today, nowMinutes: 22 * 60)
+        XCTAssertEqual(p.minutes, 9 * 60)
+        XCTAssertEqual(p.date, today.addDays(1))
+        // spoken word numbers + "o'clock"
+        p = TDCapture.parse("call john at five o'clock", preferred: .auto, today: today,
+                            nowMinutes: 10 * 60)
+        XCTAssertEqual(p.minutes, 17 * 60)
+        // explicit date stays: "tomorrow at 1" is not pulled back to today
+        p = TDCapture.parse("dentist tomorrow at 1", preferred: .auto, today: today,
+                            nowMinutes: 8 * 60)
+        XCTAssertEqual(p.date, today.addDays(1))
+        XCTAssertEqual(p.minutes, 13 * 60)
+    }
 }

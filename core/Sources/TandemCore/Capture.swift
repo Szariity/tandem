@@ -31,10 +31,15 @@ public enum TDCapture {
         ("morning", 9 * 60), ("midday", 12 * 60), ("noon", 12 * 60),
         ("afternoon", 14 * 60), ("evening", 18 * 60), ("tonight", 19 * 60), ("night", 20 * 60)]
     private static let incomeWords = ["salary", "refund", "received", "deposit", "cashback", "paid me", "income"]
-    private static let moneyWords = ["paid", "spent", "bought", "cash", "card", "cost"]
+    private static let moneyWords = ["paid", "spent", "bought", "cash", "card", "cost", "rand", "bucks"]
+    private static let numWords: [(String, Int)] = [
+        ("one", 1), ("two", 2), ("three", 3), ("four", 4), ("five", 5), ("six", 6),
+        ("seven", 7), ("eight", 8), ("nine", 9), ("ten", 10), ("eleven", 11), ("twelve", 12)]
 
     /// `preferred` = the chip the user picked (.auto → guess from the text).
-    public static func parse(_ raw: String, preferred: TDCaptureKind, today: TLocalDate) -> TDCaptureParse {
+    /// `nowMinutes` lets bare "at N" pick the next sensible o'clock; nil keeps tests deterministic.
+    public static func parse(_ raw: String, preferred: TDCaptureKind, today: TLocalDate,
+                             nowMinutes: Int? = nil) -> TDCaptureParse {
         var p = TDCaptureParse()
         var rest = " " + raw.trimmingCharacters(in: .whitespaces) + " "
         let lower = rest.lowercased()
@@ -47,11 +52,11 @@ public enum TDCapture {
             rest = rest.removing(m.range)
         } else if let m = match(#"\b(\d+(?:[.,]\d{2}))\b"#, in: rest) {
             p.amountMinor = parseAmount(m.group(1, in: rest)); rest = rest.removing(m.range)
-        } else if (preferred == .expense || preferred == .income || moneyWords.contains(where: lower.contains)),
+        } else if (preferred == .expense || preferred == .income || hasWord(moneyWords, in: lower)),
                   let m = match(#"\b(\d{1,6})\b"#, in: rest) {
             p.amountMinor = parseAmount(m.group(1, in: rest)); rest = rest.removing(m.range)
         }
-        if incomeWords.contains(where: lower.contains) { p.isIncome = true }
+        if hasWord(incomeWords, in: lower) { p.isIncome = true }
 
         // date — explicit words first, then weekday names, then "in N days", then "the 15th"
         if let m = match(#"\b(tomorrow|tmrw|tmr)\b"#, in: rest) {
@@ -87,6 +92,13 @@ public enum TDCapture {
             rest = rest.removing(m.range)
         } else if let m = match(#"\b(\d{1,2})\s*(am|pm)\b"#, in: rest) {
             p.minutes = toMinutes(h: Int(m.group(1, in: rest)) ?? 0, m: 0, ampm: m.group(2, in: rest))
+            rest = rest.removing(m.range)
+        } else if let m = match(#"\bat\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:o'?clock)?\b"#, in: rest),
+                  let h = hourOf(m.group(1, in: rest)), h >= 1, h <= 24 {
+            // "lunch at 1" / "meet at five" — voice transcripts rarely include am/pm
+            let (mins, moved) = inferAtHour(h, now: nowMinutes, today: today)
+            p.minutes = mins
+            if p.date == nil { p.date = moved }
             rest = rest.removing(m.range)
         } else {
             for (w, mins) in timeWords where rest.lowercased().contains(w) {
@@ -133,6 +145,14 @@ public enum TDCapture {
         return M(range: r, match: m)
     }
 
+    /// Whole-word check — substring matching would fire "rand" inside "grand".
+    private static func hasWord(_ words: [String], in lower: String) -> Bool {
+        words.contains {
+            lower.range(of: "\\b\(NSRegularExpression.escapedPattern(for: $0))\\b",
+                        options: .regularExpression) != nil
+        }
+    }
+
     private static func parseAmount(_ s: String) -> Int64? {
         let cleaned = s.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: ".")
         guard let v = Double(cleaned) else { return nil }
@@ -156,6 +176,24 @@ public enum TDCapture {
         if ap == "pm" && h < 12 { h += 12 }
         if ap == "am" && h == 12 { h = 0 }
         return min(23 * 60 + 59, max(0, h * 60 + m))
+    }
+
+    private static func hourOf(_ s: String) -> Int? {
+        Int(s) ?? numWords.first(where: { $0.0 == s.lowercased() })?.1
+    }
+
+    /// Bare "at N" — the next sensible o'clock. 1–6 prefers PM (lunch/dinner times);
+    /// 7–12 stays AM/noon; 13+ is already 24h. When every candidate today has
+    /// passed, it lands on tomorrow. `now` = minutes since midnight, nil for tests.
+    private static func inferAtHour(_ h: Int, now: Int?, today: TLocalDate)
+        -> (mins: Int, date: TLocalDate?) {
+        let preferPM = h <= 6
+        let todayCands: [Int] = h >= 13 ? [h] : preferPM ? [h + 12, h] : [h]
+        if let now, let c = todayCands.map({ $0 * 60 }).first(where: { $0 > now }) {
+            return (c, nil)
+        }
+        let hour = h >= 13 ? h : preferPM ? h + 12 : h
+        return (hour * 60, now == nil ? nil : today.addDays(1))
     }
 }
 

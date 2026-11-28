@@ -42,7 +42,8 @@ struct CaptureSheet: View {
     }
 
     private var parsed: TDCaptureParse {
-        TDCapture.parse(text, preferred: kindOverride ?? .auto, today: .today())
+        TDCapture.parse(text, preferred: kindOverride ?? .auto, today: .today(),
+                        nowMinutes: TDTime.nowMinutes())
     }
     private var canSave: Bool {
         switch parsed.kind {
