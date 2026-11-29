@@ -69,19 +69,24 @@ struct ReceiptScan {
     var confidence = 0   // 0 nothing · 1 has an amount · 2 amount on a "total" line
 
     /// OCR every scanned page; pick the page that actually found a total.
-    /// Results come back in arbitrary order — index them, don't take "first".
+    /// Vision callbacks hit arbitrary queues — serialize bookkeeping, finish on main.
     static func readBest(_ images: [UIImage], completion: @escaping (ReceiptScan) -> Void) {
         guard !images.isEmpty else { completion(ReceiptScan()); return }
+        let q = DispatchQueue(label: "td.receiptscan.collect")
         var results: [ReceiptScan?] = Array(repeating: nil, count: images.count)
         var left = images.count
         for (i, img) in images.enumerated() {
             read(img) { r in
-                results[i] = r; left -= 1
-                if left == 0 {
-                    let done = results.compactMap { $0 }
-                    completion(done.max {
+                var done: [ReceiptScan]? = nil
+                q.sync {
+                    results[i] = r; left -= 1
+                    if left == 0 { done = results.compactMap { $0 } }
+                }
+                if let done {
+                    let best = done.max {
                         ($0.confidence, $0.amountMinor ?? 0) < ($1.confidence, $1.amountMinor ?? 0)
-                    } ?? ReceiptScan())
+                    } ?? ReceiptScan()
+                    DispatchQueue.main.async { completion(best) }
                 }
             }
         }
@@ -105,7 +110,7 @@ struct ReceiptScan {
     // "850.00". Value = all digits with last two as decimals, so separators
     // (space, comma, period, apostrophe, NBSP) can never mangle the number.
     private static let moneyRe = try! NSRegularExpression(
-        pattern: #"(\d[\d\u{00A0} .,']*[.,]\d{2})"#)
+        pattern: #"(\d[\d\x{00A0} .,']*[.,]\d{2})"#)
     private static let totalRe = try! NSRegularExpression(
         pattern: #"(?i)\btotal\b|amount\s*due|to\s*pay|balance\s*due|grand\s*amount"#)
     // payment/breakdown lines are never the total itself — "subtotal" and "tax"

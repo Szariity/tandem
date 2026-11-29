@@ -61,6 +61,8 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, sizeClass == .regular ? 28 : 20)
                 .padding(.top, 10).padding(.bottom, 120)
+                .coordinateSpace(name: "homeCards")
+                .onPreferenceChange(CardFrameKey.self) { frames = $0 }
             }
             .scrollIndicators(.hidden)
         }
@@ -93,14 +95,33 @@ struct HomeView: View {
         }
     }
 
-    /// Card + drag-to-reorder + long-press hide — the customize surface lives ON the cards.
+    // MARK: live drag-reorder — hold to lift a card, others slide aside (iOS-home feel)
+
+    @State private var dragging: String? = nil
+    @State private var dragLift: CGSize = .zero
+    @State private var frames: [String: CGRect] = [:]
+
+    private struct CardFrameKey: PreferenceKey {
+        static var defaultValue: [String: CGRect] { [:] }
+        static func reduce(value: inout [String: CGRect], next: () -> [String: CGRect]) {
+            value.merge(next()) { $1 }
+        }
+    }
+
+    /// Card + hold-drag reorder + long-press hide — the customize surface lives ON the cards.
     private func cardShell(_ id: String, today: TLocalDate, now: Int) -> some View {
         card(id, today: today, now: now)
-            .draggable(id)
-            .dropDestination(for: String.self) { ids, _ in
-                if let d = ids.first { moveCard(d, before: id) }
-                return true
-            }
+            .background(
+                GeometryReader { g in
+                    Color.clear.preference(key: CardFrameKey.self,
+                                           value: [id: g.frame(in: .named("homeCards"))])
+                })
+            .offset(dragging == id ? dragLift : .zero)
+            .scaleEffect(dragging == id ? 1.035 : 1)
+            .shadow(color: .black.opacity(dragging == id ? 0.22 : 0), radius: 18, y: 8)
+            .zIndex(dragging == id ? 2 : 0)
+            .animation(.spring(duration: 0.25), value: dragging == id)
+            .highPriorityGesture(cardGesture(id))
             .contextMenu {
                 Button {
                     var h = hiddenSet; h.insert(id)
@@ -111,12 +132,50 @@ struct HomeView: View {
             }
     }
 
-    private func moveCard(_ dragged: String, before target: String) {
-        var ids = cardIDs
-        guard let f = ids.firstIndex(of: dragged), let t = ids.firstIndex(of: target), f != t else { return }
-        let el = ids.remove(at: f)
-        ids.insert(el, at: t > f ? t - 1 : t)   // drop goes before the target card
-        homeOrder = ids.joined(separator: ",")
+    /// Long-press arms the drag; the DragGesture only claims the touch once the
+    /// finger moves — a stationary hold still opens the context menu (hide card).
+    private func cardGesture(_ id: String) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.4)
+            .sequenced(before: DragGesture(minimumDistance: 8, coordinateSpace: .named("homeCards")))
+            .onChanged { v in
+                guard case .second(true, let d) = v, let d else { return }
+                if dragging != id { dragging = id; dragLift = .zero; TDHaptics.thunk() }
+                dragLift = d.translation
+                if let target = nearestCard(to: d.location, excluding: id) {
+                    liveMove(id, onto: target)
+                }
+            }
+            .onEnded { _ in
+                dragging = nil
+                dragLift = .zero
+            }
+    }
+
+    /// Nearest card center to the touch point — works for 1-col and 2-col layouts.
+    private func nearestCard(to p: CGPoint, excluding: String) -> String? {
+        frames.filter { $0.key != excluding }
+            .min { hypot($0.value.midX - p.x, $0.value.midY - p.y)
+                 < hypot($1.value.midX - p.x, $1.value.midY - p.y) }
+            .map(\.key)
+    }
+
+    /// Swap dragged into target's slot live; compensate the lift offset so the card
+    /// stays under the finger when its slot shifts beneath it.
+    private func liveMove(_ dragged: String, onto target: String) {
+        var vis = visibleCards
+        guard let f = vis.firstIndex(of: dragged), let t = vis.firstIndex(of: target), f != t else { return }
+        var delta: CGFloat = 0
+        if sizeClass != .regular || f % 2 == t % 2 {   // same column (or phone single col)
+            let range = f < t ? (f + 1)...t : t...(f - 1)
+            for i in range { delta += (frames[vis[i]]?.height ?? 0) + 14 }
+        }
+        let el = vis.remove(at: f)
+        vis.insert(el, at: t)
+        let hidden = cardIDs.filter { !vis.contains($0) }
+        withAnimation(.spring(duration: 0.25)) {
+            homeOrder = (vis + hidden).joined(separator: ",")
+        }
+        dragLift.height += (f < t ? -delta : delta)
     }
 
     // MARK: glance strip — the whole day in one line of chips
