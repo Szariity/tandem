@@ -21,8 +21,10 @@ struct CaptureSheet: View {
     @FocusState private var focused: Bool
 
     init(context: TDModule, initialText: String = "",
+         onClose: (() -> Void)? = nil,
          onFullForm: @escaping (TDCaptureParse) -> Void) {
         self.context = context
+        self.onClose = onClose
         self.onFullForm = onFullForm
         _text = State(initialValue: initialText)
     }
