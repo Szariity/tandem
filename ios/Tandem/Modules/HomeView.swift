@@ -103,8 +103,8 @@ struct HomeView: View {
 
     private struct CardFrameKey: PreferenceKey {
         static var defaultValue: [String: CGRect] { [:] }
-        static func reduce(value: inout [String: CGRect], next: () -> [String: CGRect]) {
-            value.merge(next()) { $1 }
+        static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+            value.merge(nextValue()) { $1 }
         }
     }
 
