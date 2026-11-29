@@ -137,15 +137,13 @@ struct TDExtEvent: Identifiable, Equatable {
                                          h.allDay ? 1 : 0, h.calTitle, me])
                 }
                 // tombstone MY previously-imported rows that vanished from the scan —
-                // but never rows the OTHER device imported (it owns those)
-                let ids = hits.map(\.id)
-                let placeholders = ids.isEmpty ? "''" : ids.map { _ in "?" }.joined(separator: ",")
-                var args: [Any] = [now, now, me]
-                args.append(contentsOf: ids)
+                // but never rows the OTHER device imported (it owns those).
+                // ids are our own "cal-"+hex strings — safe to inline, no user input.
+                let inClause = hits.isEmpty ? "''" : hits.map { "'\($0.id)'" }.joined(separator: ",")
                 try d.execute(sql: """
                     UPDATE external_event SET deleted_at = ?, updated_at = ?, dirty = 1
-                    WHERE deleted_at IS NULL AND source_device_id = ? AND id NOT IN (\(placeholders))
-                    """, arguments: StatementArguments(args))
+                    WHERE deleted_at IS NULL AND source_device_id = ? AND id NOT IN (\(inClause))
+                    """, arguments: [now, now, me])
             }
             eventCount = hits.count
             lastScanAt = Date()
