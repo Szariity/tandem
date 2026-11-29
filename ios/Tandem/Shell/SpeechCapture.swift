@@ -19,8 +19,8 @@ struct VoiceCaptureView: View {
 
     var body: some View {
         if finished {
-            CaptureSheet(context: context, onClose: close, initialText: rec.transcript,
-                         onFullForm: onFullForm)
+            CaptureSheet(context: context, initialText: rec.transcript,
+                         onClose: close, onFullForm: onFullForm)
         } else {
             VStack(spacing: 18) {
                 micStage
