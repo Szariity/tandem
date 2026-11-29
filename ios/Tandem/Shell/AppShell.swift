@@ -25,7 +25,9 @@ struct RootView: View {
     @State private var showCapture = false
     @State private var showVoice = false
     @State private var showScan = false
-    @State private var voiceArmed = false   // swallow the tap after a long-press opens voice/scan
+    @State private var voiceArmed = false   // long-press fired — swallow this press's tap
+    @State private var pressing = false     // a finger is currently down on the capture button
+    @State private var movedFar = false     // this press turned into a drag — cancel the hold
 
     // sidebar: committed state + live width while a finger is on it
     @AppStorage("td_sidebar_open") private var sidebarOpen = false
@@ -154,19 +156,42 @@ struct RootView: View {
     }
 
     private var captureButton: some View {
-        Button { if !voiceArmed { showCapture = true } } label: {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 54, height: 54)
-                    .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
-                Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
-            }
-            .offset(y: -14)
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 54, height: 54)
+                .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
+            Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
         }
-        .buttonStyle(.tdPressable)
-        .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; holdCapture() }
+        .offset(y: -14)
+        .scaleEffect(pressing ? 0.9 : 1)
+        .animation(.spring(response: 0.22, dampingFraction: 0.6), value: pressing)
+        .contentShape(Circle())
+        .gesture(tapOrHold)
+    }
+
+    /// One deterministic recognizer instead of fighting Button's internal gestures:
+    /// touch-down arms a 0.45s timer — release early = tap, timer fires while held = hold.
+    private var tapOrHold: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                if abs(v.translation.width) > 24 || abs(v.translation.height) > 24 { movedFar = true }
+                guard !pressing else { return }
+                pressing = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    if pressing && !movedFar { voiceArmed = true; holdCapture() }
+                }
+            }
+            .onEnded { v in
+                pressing = false
+                movedFar = false
+                let wasHold = voiceArmed
+                voiceArmed = false
+                if !wasHold, abs(v.translation.width) < 24, abs(v.translation.height) < 24 {
+                    showCapture = true
+                }
+            }
     }
 
     /// Long-press "+": on Money it's the receipt camera; everywhere else, voice.
@@ -221,26 +246,25 @@ struct RootView: View {
             .padding(.bottom, 6)
 
             // capture — circle on the rail, grows into a pill as the bar opens
-            Button { if !voiceArmed { showCapture = true } } label: {
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: iconW + (innerW - iconW) * p, height: iconW)
-                        .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-                            .frame(width: iconW, height: iconW)
-                        Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
-                    }
-                    .foregroundStyle(.white)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: iconW + (innerW - iconW) * p, height: iconW)
+                    .shadow(color: TDC.brand2.opacity(0.45), radius: 10, y: 4)
+                HStack(spacing: 6) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                        .frame(width: iconW, height: iconW)
+                    Text("Capture").font(.system(size: 15, weight: .semibold)).fixedSize().opacity(Double(p))
                 }
-                .frame(width: innerW, height: iconW, alignment: .leading)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .contentShape(Rectangle())
+                .foregroundStyle(.white)
             }
-            .buttonStyle(.tdPressable)
-            .onLongPressGesture(minimumDuration: 0.45) { voiceArmed = true; holdCapture() }
+            .frame(width: innerW, height: iconW, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .scaleEffect(pressing ? 0.96 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.6), value: pressing)
+            .contentShape(Rectangle())
+            .gesture(tapOrHold)
             .padding(.bottom, 10)
 
             ForEach(TDModule.allCases) { m in
