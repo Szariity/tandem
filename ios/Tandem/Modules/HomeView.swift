@@ -13,6 +13,10 @@ struct HomeView: View {
     var openItem: (ItemFormRequest) -> Void
     var openMoney: (TDTxType) -> Void
     @State private var showTriage = false
+    @State private var showCustom = false
+    /// persisted card order + hidden set (reorder/hide Home cards)
+    @AppStorage("td_home_order") private var homeOrder = "todos,schedule,money,train,attention"
+    @AppStorage("td_home_hidden") private var homeHidden = ""
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
@@ -29,17 +33,22 @@ struct HomeView: View {
                     header(today)
                     glanceStrip(today)
                     hero(today: today, now: now)
+                    let vis = visibleCards
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 14) {
-                            VStack(spacing: 14) { todosCard(today); scheduleCard(today: today, now: now) }
-                            VStack(spacing: 14) { moneyCard; trainCard(today); attentionCard(today) }
+                            VStack(spacing: 14) {
+                                ForEach(Array(vis.enumerated()).filter { $0.offset % 2 == 0 }.map(\.element), id: \.self) {
+                                    card($0, today: today, now: now)
+                                }
+                            }
+                            VStack(spacing: 14) {
+                                ForEach(Array(vis.enumerated()).filter { $0.offset % 2 == 1 }.map(\.element), id: \.self) {
+                                    card($0, today: today, now: now)
+                                }
+                            }
                         }
                     } else {
-                        todosCard(today)
-                        scheduleCard(today: today, now: now)
-                        moneyCard
-                        trainCard(today)
-                        attentionCard(today)
+                        ForEach(vis, id: \.self) { card($0, today: today, now: now) }
                     }
                 }
                 .padding(.horizontal, sizeClass == .regular ? 28 : 20)
@@ -48,6 +57,32 @@ struct HomeView: View {
             .scrollIndicators(.hidden)
         }
         .sheet(isPresented: $showTriage) { LaterTriageView() }
+        .sheet(isPresented: $showCustom) { HomeCustomizeSheet(order: $homeOrder, hidden: $homeHidden) }
+    }
+
+    // MARK: card layout — persisted order/hide
+
+    static let allCardIDs = ["todos", "schedule", "money", "train", "attention"]
+    static let cardLabels: [String: String] = [
+        "todos": "Today's to-dos", "schedule": "Today's schedule", "money": "Money",
+        "train": "Train", "attention": "Needs attention",
+    ]
+
+    private var cardIDs: [String] {
+        let kept = homeOrder.split(separator: ",").map(String.init).filter { Self.allCardIDs.contains($0) }
+        return kept + Self.allCardIDs.filter { !kept.contains($0) }
+    }
+    private var hiddenSet: Set<String> { Set(homeHidden.split(separator: ",").map(String.init)) }
+    private var visibleCards: [String] { cardIDs.filter { !hiddenSet.contains($0) } }
+
+    @ViewBuilder private func card(_ id: String, today: TLocalDate, now: Int) -> some View {
+        switch id {
+        case "todos": todosCard(today)
+        case "schedule": scheduleCard(today: today, now: now)
+        case "money": moneyCard
+        case "train": trainCard(today)
+        default: attentionCard(today)
+        }
     }
 
     // MARK: glance strip — the whole day in one line of chips
@@ -83,6 +118,11 @@ struct HomeView: View {
                     .font(.system(size: 14)).foregroundStyle(TDC.text2)
             }
             Spacer()
+            Button { showCustom = true } label: {
+                Image(systemName: "slider.horizontal.3").font(.system(size: 15)).foregroundStyle(TDC.text2)
+                    .frame(width: 40, height: 40).tdGlass(Circle(), interactive: true)
+            }
+            .buttonStyle(.tdPressable)
             if sizeClass == .compact {
                 Button { goTo(.settings) } label: {
                     Image(systemName: "gearshape.fill").font(.system(size: 17)).foregroundStyle(TDC.text2)
@@ -220,7 +260,7 @@ struct HomeView: View {
         let meta: String = late ? "overdue · \(date?.shortLabel() ?? "")"
             : (i.scheduledDate == today && i.startTime != nil) ? TDTime.h12(i.startTime) : "today"
         return HStack(spacing: 12) {
-            Button { plan.complete(i) } label: {
+            Button { TDHaptics.tick(); plan.complete(i) } label: {
                 Image(systemName: "circle").font(.system(size: 21)).foregroundStyle(color)
             }
             .buttonStyle(.plain)
@@ -500,5 +540,76 @@ struct LaterTriageView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+    }
+}
+
+// MARK: - Home customize — drag to reorder cards, eye to hide, persists to AppStorage
+
+struct HomeCustomizeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var order: String
+    @Binding var hidden: String
+    @State private var ids: [String] = []
+    @State private var off: Set<String> = []
+
+    private static let icons: [String: String] = [
+        "todos": "checkmark.circle", "schedule": "calendar", "money": "banknote",
+        "train": "dumbbell.fill", "attention": "exclamationmark.triangle",
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(ids, id: \.self) { id in
+                        HStack(spacing: 12) {
+                            Image(systemName: Self.icons[id] ?? "square").font(.system(size: 15))
+                                .foregroundStyle(TDC.brand1).frame(width: 24)
+                            Text(HomeView.cardLabels[id] ?? id)
+                                .font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                            Spacer()
+                            Button {
+                                if off.contains(id) { off.remove(id) } else { off.insert(id) }
+                            } label: {
+                                Image(systemName: off.contains(id) ? "eye.slash" : "eye")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(off.contains(id) ? TDC.text3 : TDC.brand1)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .opacity(off.contains(id) ? 0.45 : 1)
+                    }
+                    .onMove { from, to in ids.move(fromOffsets: from, toOffset: to) }
+                } header: {
+                    Text("Drag to reorder · tap the eye to hide a card").font(.system(size: 11))
+                }
+                Section {
+                    Button("Reset to default") {
+                        ids = HomeView.allCardIDs
+                        off = []
+                    }
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.brand1)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Customize Home")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        order = ids.joined(separator: ",")
+                        hidden = off.joined(separator: ",")
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                let kept = order.split(separator: ",").map(String.init).filter { HomeView.allCardIDs.contains($0) }
+                ids = kept + HomeView.allCardIDs.filter { !kept.contains($0) }
+                off = Set(hidden.split(separator: ",").map(String.init))
+            }
+        }
+        .presentationDetents([.medium])
     }
 }

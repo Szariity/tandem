@@ -2,7 +2,7 @@ import SwiftUI
 import TandemCore
 
 enum TrainSub: String, CaseIterable {
-    case today = "Today", library = "Library", program = "Program", history = "History"
+    case today = "Today", library = "Library", program = "Program", body = "Body", history = "History"
 }
 
 struct TrainRootView: View {
@@ -29,6 +29,7 @@ struct TrainRootView: View {
                 case .today:    TrainTodayView(startPlayer: { showPlayer = true })
                 case .library:  TrainLibraryView()
                 case .program:  TrainProgramView()
+                case .body:     TrainBodyView()
                 case .history:  TrainHistoryView()
                 }
             }
@@ -198,7 +199,7 @@ struct TilePreviewSheet: View {
                     ForEach(slots, id: \.exercise.id) { s in
                         Button { withAnimation(.spring(duration: 0.25)) { if expanded.contains(s.exercise.id) { expanded.remove(s.exercise.id) } else { expanded.insert(s.exercise.id) } } } label: {
                             HStack(spacing: 12) {
-                                TDIconBadge(systemName: "figure.strengthtraining.traditional", color: TDC.train)
+                                TDBodyMap(area: s.ladder.area, size: 30)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.exercise.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
                                     Text("\(s.sets) sets × \(s.exercise.isHold || s.exercise.mode == .interval ? "\(s.target)s" : "\(s.target) reps")\(s.exercise.eachSide ? " each side" : "") · \(s.restSec)s rest")
@@ -285,7 +286,7 @@ struct TrainPlayerView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     VStack(spacing: 8) {
-                        Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 44)).foregroundStyle(TDC.train)
+                        TDBodyMap(area: ex.ladder.area, size: 62)
                         Text(ex.exercise.name).font(.system(size: 22, weight: .bold)).foregroundStyle(TDC.text)
                             .multilineTextAlignment(.center)
                         Text("\(ex.ladder.name) · Level \(ex.exercise.rung + 1) of \(store.rungs(of: ex.ladder.id).count)")
@@ -346,7 +347,7 @@ struct TrainPlayerView: View {
                     HStack(spacing: 8) {
                         ForEach([("Easy", "easy"), ("Good", "good"), ("Hard", "hard"), ("Failed", "failed")], id: \.1) { label, key in
                             let sug = store.suggested(ex) == key
-                            Button { store.rateExercise(key); store.nextExercise(); restUntil = nil; stepper = ex.target } label: {
+                            Button { TDHaptics.tick(); store.rateExercise(key); store.nextExercise(); restUntil = nil; stepper = ex.target } label: {
                                 Text(label).font(.system(size: 13, weight: .bold))
                                     .foregroundStyle(sug ? .white : TDC.text)
                                     .padding(.horizontal, 14).padding(.vertical, 10)
@@ -371,6 +372,7 @@ struct TrainPlayerView: View {
                 .foregroundStyle(TDC.train).buttonStyle(.plain)
                 .onAppear { stepper = ex.target }
                 Button {
+                    TDHaptics.thunk()
                     store.logSet(stepper)
                     if ex.actuals.count + 1 <= ex.setsPlanned {
                         restingFor = ex.restSec; restUntil = Date().addingTimeInterval(TimeInterval(ex.restSec))
@@ -472,7 +474,8 @@ struct TrainLibraryView: View {
                     let rungs = store.rungs(of: l.id)
                     let st = store.state(l.id)
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack {
+                        HStack(spacing: 12) {
+                            TDBodyMap(area: l.area, size: 30)
                             Text(l.name).font(.system(size: 15, weight: .bold)).foregroundStyle(TDC.text)
                             Spacer()
                             Text(l.area.rawValue.capitalized).font(.system(size: 10, weight: .semibold)).foregroundStyle(TDC.train)

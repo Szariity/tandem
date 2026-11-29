@@ -64,10 +64,25 @@ struct PlanTimeline: View {
 
     var body: some View {
         let dayItems = store.items(on: date)
+        let ext = store.ext(on: date)
         let bands = dayItems.filter { $0.kind == .block && $0.startTime != nil }
         let slots = PlanLayout.slots(dayItems.filter { $0.kind != .block })
         ScrollViewReader { proxy in
             ScrollView {
+                let allDay = ext.filter { $0.allDay }
+                if !allDay.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(allDay) { e in
+                            Label(e.title, systemImage: "calendar")
+                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.text2)
+                                .lineLimit(1)
+                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .background(TDC.surfaceFill, in: Capsule())
+                                .overlay(Capsule().stroke(TDC.hairline, lineWidth: 1))
+                        }
+                    }
+                    .padding(.leading, gutter + 10).padding(.bottom, 4)
+                }
                 ZStack(alignment: .topLeading) {
                     hourGrid
                     GeometryReader { geo in
@@ -79,6 +94,10 @@ struct PlanTimeline: View {
                             })
                         ForEach(bands) { b in
                             band(b, width: w).offset(x: gutter, y: y(TDTime.minutes(b.startTime) ?? 0))
+                        }
+                        ForEach(ext.filter { !$0.allDay }) { e in
+                            extBand(e, width: w)
+                                .offset(x: gutter, y: y(e.startMinutes))
                         }
                         if date == TLocalDate.today() { nowLine(width: geo.size.width) }
                         ForEach(slots) { s in
@@ -105,7 +124,30 @@ struct PlanTimeline: View {
             .scrollIndicators(.hidden)
             .onAppear { proxy.scrollTo(anchorHour(slots), anchor: .top) }
             .onChange(of: date) { proxy.scrollTo(anchorHour(slots), anchor: .top) }
+            .onReceive(NotificationCenter.default.publisher(for: TDCalSync.didScan)) { _ in
+                store.reloadExternal()
+            }
         }
+    }
+
+    /// Imported calendar events — hatched, non-editable, labelled with the source calendar.
+    private func extBand(_ e: TDExtEvent, width: CGFloat) -> some View {
+        let h = max(CGFloat(e.endMinutes - e.startMinutes) / 60 * hourH, 22)
+        return HStack(alignment: .top, spacing: 6) {
+            Image(systemName: "calendar").font(.system(size: 10))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(e.title).font(.system(size: 11, weight: .semibold)).lineLimit(h > 40 ? 2 : 1)
+                Text(e.calendarTitle).font(.system(size: 9)).lineLimit(1)
+            }
+        }
+        .foregroundStyle(TDC.text2)
+        .padding(.horizontal, 9).padding(.vertical, 4)
+        .frame(width: width - 8, height: h, alignment: .topLeading)
+        .background(TDC.violet.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .stroke(TDC.violet.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .offset(x: 4)
+        .allowsHitTesting(false)
     }
 
     private func anchorHour(_ slots: [TLSlot]) -> Int {
@@ -157,7 +199,7 @@ struct PlanTimeline: View {
             HStack(alignment: .top, spacing: 8) {
                 Capsule().fill(color).frame(width: 4)
                 if i.kind == .task {
-                    Button { store.complete(i) } label: {
+                    Button { TDHaptics.tick(); store.complete(i) } label: {
                         Image(systemName: "circle").font(.system(size: 17)).foregroundStyle(color)
                     }
                     .buttonStyle(.plain)

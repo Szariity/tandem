@@ -8,12 +8,14 @@ struct TandemApp: App {
     @State private var planStore = PlanStore(repo: PlanRepository.makeDefault())
     @State private var focusStore = FocusStore(repo: FocusRepository.makeDefault())
     @State private var trainStore = TrainStore(repo: TrainRepository.makeDefault())
+    @State private var measureStore = MeasureStore()
     @State private var toastBus = ToastBus()
     @State private var navBus = NavBus()
     @AppStorage("td_theme") private var theme = "system"
 
     init() {
         SyncEngine.shared.start()
+        TDCalSync.shared.scanIfAuthorized()
     }
 
     var body: some Scene {
@@ -23,9 +25,11 @@ struct TandemApp: App {
                 .environment(planStore)
                 .environment(focusStore)
                 .environment(trainStore)
+                .environment(measureStore)
                 .environment(toastBus)
                 .environment(navBus)
                 .environment(SyncEngine.shared)
+                .environment(TDCalSync.shared)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
     }

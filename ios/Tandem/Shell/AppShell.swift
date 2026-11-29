@@ -143,7 +143,7 @@ struct RootView: View {
     }
 
     private func tabButton(_ m: TDModule) -> some View {
-        Button { module = m } label: {
+        Button { TDHaptics.tick(); module = m } label: {
             VStack(spacing: 3) {
                 Image(systemName: m.icon).font(.system(size: 18))
                 Text(m.label).font(.system(size: 10, weight: .semibold))
@@ -179,7 +179,7 @@ struct RootView: View {
                 if abs(v.translation.width) > 24 || abs(v.translation.height) > 24 { movedFar = true }
                 guard !pressing else { return }
                 pressing = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     if pressing && !movedFar { voiceArmed = true; holdCapture() }
                 }
             }
@@ -196,6 +196,7 @@ struct RootView: View {
 
     /// Long-press "+": on Money it's the receipt camera; everywhere else, voice.
     private func holdCapture() {
+        TDHaptics.thunk()   // confirm the hold fired
         if module == .money { showScan = true } else { showVoice = true }
     }
 
@@ -301,7 +302,7 @@ struct RootView: View {
 
     private func sidebarRow(_ m: TDModule, p: CGFloat) -> some View {
         let on = module == m
-        return Button { module = m } label: {
+        return Button { TDHaptics.tick(); module = m } label: {
             HStack(spacing: 12) {
                 Image(systemName: m.icon)
                     .font(.system(size: 19))

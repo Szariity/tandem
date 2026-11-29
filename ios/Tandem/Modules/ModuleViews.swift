@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(PlanStore.self) private var plan
     @Environment(ToastBus.self) private var toast
     @Environment(SyncEngine.self) private var sync
+    @Environment(TDCalSync.self) private var calSync
     @AppStorage("td_theme") private var theme = "system"
     @AppStorage("td_money_lock") private var moneyLock = false
     @State private var packURL: URL? = nil
@@ -93,6 +94,31 @@ struct SettingsView: View {
                         }
                         Text("This device: \(sync.deviceID.prefix(8))… · log at \(sync.lastSeq)")
                             .font(.system(size: 10)).foregroundStyle(TDC.text3)
+
+                        Button { calSync.requestAccessAndScan() } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "calendar.badge.clock").font(.system(size: 16))
+                                    .foregroundStyle(TDC.violet).frame(width: 26)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Calendar events").font(.system(size: 15, weight: .medium)).foregroundStyle(TDC.text)
+                                    Text(calSync.authorized
+                                         ? (calSync.lastScanAt.map { "\(calSync.eventCount) events · scanned \($0.formatted(date: .omitted, time: .shortened))" } ?? "Access granted — tap to scan")
+                                         : "Pull iOS calendars onto the timeline (one-way)")
+                                        .font(.system(size: 12)).foregroundStyle(TDC.text3).lineLimit(2)
+                                }
+                                Spacer()
+                                Text(calSync.authorized ? (calSync.scanning ? "…" : "Scan") : "Allow")
+                                    .font(.system(size: 13, weight: .bold)).foregroundStyle(TDC.violet)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(calSync.scanning)
+                        .onReceive(NotificationCenter.default.publisher(for: TDCalSync.didScan)) { _ in
+                            plan.reloadExternal()
+                        }
+                        if let e = calSync.lastError {
+                            Text(e).font(.system(size: 11)).foregroundStyle(TDC.negative).lineLimit(2)
+                        }
                     }
 
                     settingsCard(title: "Data") {

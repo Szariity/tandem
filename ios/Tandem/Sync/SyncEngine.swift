@@ -39,7 +39,7 @@ final class SyncEngine {
         "routine_log", "external_event", "focus_session", "focus_segment_log",
         "ladder", "exercise", "ladder_state", "workout_template", "template_slot",
         "program", "program_day", "workout_session", "session_exercise", "set_log",
-        "program_day_log", "setting",
+        "program_day_log", "setting", "measurement",
     ]
 
     private init() {

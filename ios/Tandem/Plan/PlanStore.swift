@@ -9,6 +9,7 @@ import TandemCore
 @Observable final class PlanStore {
     var items: [TDItem] = []
     var projects: [TDProject] = []
+    var ext: [TDExtEvent] = []
     var toast: String?
 
     private(set) var repo: PlanRepository?
@@ -26,6 +27,14 @@ import TandemCore
         }
         let d = repo.load()
         items = d.items; projects = d.projects
+        ext = repo.loadExternal()
+    }
+
+    func reloadExternal() { ext = repo?.loadExternal() ?? [] }
+
+    /// Imported calendar events landing on `date` (timed + all-day).
+    func ext(on date: TLocalDate) -> [TDExtEvent] {
+        ext.filter { $0.date == date }.sorted { ($0.start) < ($1.start) }
     }
 
     func resetDemo() {

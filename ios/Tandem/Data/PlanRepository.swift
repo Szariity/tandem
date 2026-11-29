@@ -59,6 +59,20 @@ final class PlanRepository {
         return d
     }
 
+    /// Imported calendar events (external_event, written by TDCalSync).
+    func loadExternal() -> [TDExtEvent] {
+        (try? db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT id, title, start, end, all_day, calendar_title
+                FROM external_event WHERE deleted_at IS NULL
+                """).map { r in
+                TDExtEvent(id: r["id"], title: r["title"], start: r["start"], end: r["end"],
+                           allDay: (r["all_day"] as Int64) != 0,
+                           calendarTitle: r["calendar_title"] ?? "Calendar")
+            }
+        }) ?? []
+    }
+
     // MARK: mutations
 
     func saveItem(_ i: TDItem) {

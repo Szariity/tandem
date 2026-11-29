@@ -367,6 +367,23 @@ final class TandemDatabase {
                 t.column("value", .text)
             }
         }
+        m.registerMigration("v2") { db in
+            // bodyweight / tape measurements — synced (D31)
+            try db.create(table: "measurement") { t in
+                t.column("id", .text).primaryKey()
+                t.column("created_at", .integer).notNull()
+                t.column("updated_at", .integer).notNull()
+                t.column("deleted_at", .integer)
+                t.column("rev", .integer).notNull().defaults(to: 0)
+                t.column("dirty", .integer).notNull().defaults(to: 1)
+                t.column("kind", .text).notNull()
+                t.column("value", .double).notNull()
+                t.column("unit", .text).notNull().defaults(to: "kg")
+                t.column("date", .text).notNull()
+                t.column("notes", .text).notNull().defaults(to: "")
+            }
+            try db.create(index: "meas_kind_date", on: "measurement", columns: ["kind", "date"])
+        }
         return m
     }()
 

@@ -280,8 +280,10 @@ public enum GymEngine {
                 }
             }
         }
-        let setDelta = minutes <= 10 ? -1 : minutes >= 30 ? 1 : 0
-        let budget = Double(minutes * 60) * 1.1
+        // Duration honesty: the budget is the full session, transitions included.
+        // Fewer exercises is better than fake volume — hypertrophy needs real sets.
+        let maxSlots = minutes <= 10 ? 3 : minutes <= 20 ? 6 : 10
+        let budget = Double(minutes * 60)
         var used = 0.0
         var slots: [Slot] = []
         for l in cands {
@@ -294,14 +296,17 @@ public enum GymEngine {
             while idx > 0 && !rungs[idx].equipment.allSatisfy({ equipment.contains($0) }) { idx -= 1 }
             let ex = rungs[idx]
             let rest = ex.mode == .interval ? 30 : (ex.isHold || ex.lo <= 8) ? 75 : 60
+            // Long sessions buy their extra volume on the FIRST exercises (compounds up
+            // front get the +1 set); short sessions trim sets, never below 2.
+            let setDelta = minutes >= 30 && slots.count < 3 ? 1 : minutes <= 10 ? -1 : 0
             let slot = Slot(ladder: l, exercise: ex,
                             sets: min(5, max(2, st.sets + setDelta)),
                             target: max(st.target, ex.lo), restSec: minutes <= 10 ? min(rest, 45) : rest)
-            let cost = slotSeconds(slot)
-            if slots.count >= 2 && used + cost > budget { break }
+            let cost = slotSeconds(slot) + 20   // +20s setup/transition per exercise
+            if !slots.isEmpty && used + cost > budget { break }
             slots.append(slot)
             used += cost
-            if slots.count >= 10 { break }
+            if slots.count >= maxSlots { break }
         }
         return slots
     }
