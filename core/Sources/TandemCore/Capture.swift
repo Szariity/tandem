@@ -13,6 +13,7 @@ public struct TDCaptureParse: Equatable {
     public var minutes: Int? = nil           // time of day, minutes since midnight
     public var amountMinor: Int64? = nil
     public var isIncome = false
+    public var location: String? = nil
 
     public var timeString: String? {
         guard let m = minutes else { return nil }
@@ -105,6 +106,13 @@ public enum TDCapture {
                 if let m = match("\\b\(w)\\b", in: rest) { rest = rest.removing(m.range) }
                 p.minutes = p.minutes ?? mins
             }
+        }
+
+        // location — a leftover trailing "at <place>" (the "at <time>" patterns
+        // already ate theirs). "lunch at sam's coffee shop at 1" → place + 13:00.
+        if let m = match(#"\bat\s+((?:the\s+)?[A-Za-z'&\-\.]+(?:\s+[A-Za-z'&\-\.]+){0,5})\s*$"#, in: rest) {
+            let loc = m.group(1, in: rest).trimmingCharacters(in: .whitespaces)
+            if !loc.isEmpty { p.location = loc; rest = rest.removing(m.range) }
         }
 
         // kind — explicit chip wins; otherwise amount→money, time→event, else task

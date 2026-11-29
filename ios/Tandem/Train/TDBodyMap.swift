@@ -2,16 +2,16 @@ import SwiftUI
 import TandemCore
 
 /// Stylized front-view muscle map for exercise illustrations — each TDArea lights
-/// its zone (06-gym "exercise illustrations"). Drawn from simple shapes so it
-/// renders identically on both devices and under glass tint.
+/// its zone (06-gym "exercise illustrations"). Drawn from overlapping shapes so
+/// the figure reads as one connected body, not floating blobs.
 struct TDBodyMap: View {
     var area: TDArea?
     var color: Color = TDC.train
     var size: CGFloat = 44
 
-    /// zones: head, chest, lats(back), shoulders, arms, core, glutes, legs
+    /// zones: 1 chest, 2 lats/back, 3 shoulders, 4 arms, 5 core, 6 glutes, 7 legs
     private func lit(_ z: Int) -> Bool {
-        guard let area else { return [1, 2, 3, 4, 5, 6, 7].contains(z) }  // full body
+        guard let area else { return (1...7).contains(z) }  // full body
         switch (area, z) {
         case (.chest, 1), (.back, 2), (.shoulders, 3), (.arms, 4),
              (.core, 5), (.glutes, 6), (.legs, 7):
@@ -26,7 +26,7 @@ struct TDBodyMap: View {
 
     var body: some View {
         Canvas { ctx, sz in
-            let u = sz.width / 100          // unit on a 100×190 design space
+            let u = sz.width / 100          // unit on a 100×152 design space
             func px(_ v: CGFloat) -> CGFloat { v * u }
             func zone(_ rect: CGRect, _ radius: CGFloat, _ z: Int) {
                 let p = RoundedRectangle(cornerRadius: px(radius), style: .continuous)
@@ -39,28 +39,28 @@ struct TDBodyMap: View {
                 }
             }
             // head
-            let head = Circle().path(in: CGRect(x: px(41), y: px(2), width: px(18), height: px(18)))
+            let head = Circle().path(in: CGRect(x: px(42), y: px(2), width: px(16), height: px(16)))
             ctx.fill(head, with: .color(TDC.text3.opacity(0.22)))
             // neck
-            zone(CGRect(x: 44, y: 21, width: 12, height: 8), 4, -1)
-            // chest (1)
-            zone(CGRect(x: 30, y: 29, width: 40, height: 26), 9, 1)
-            // lats / back (2) — side bars
-            zone(CGRect(x: 22, y: 31, width: 7, height: 30), 3.5, 2)
-            zone(CGRect(x: 71, y: 31, width: 7, height: 30), 3.5, 2)
-            // shoulders (3)
-            zone(CGRect(x: 24, y: 28, width: 14, height: 14), 7, 3)
-            zone(CGRect(x: 62, y: 28, width: 14, height: 14), 7, 3)
-            // arms (4)
-            zone(CGRect(x: 14, y: 40, width: 9, height: 40), 4.5, 4)
-            zone(CGRect(x: 77, y: 40, width: 9, height: 40), 4.5, 4)
-            // core (5)
-            zone(CGRect(x: 36, y: 57, width: 28, height: 20), 7, 5)
+            zone(CGRect(x: 45, y: 17, width: 10, height: 8), 4, -1)
+            // chest (1) — tapered torso, widest at the shoulders
+            zone(CGRect(x: 32, y: 25, width: 36, height: 32), 10, 1)
+            // lats / back (2) — side wedges between arm and torso
+            zone(CGRect(x: 27, y: 30, width: 6, height: 30), 3, 2)
+            zone(CGRect(x: 67, y: 30, width: 6, height: 30), 3, 2)
+            // deltoids (3) — caps overlapping torso AND arm tops so the arm reads connected
+            zone(CGRect(x: 23, y: 26, width: 13, height: 13), 6.5, 3)
+            zone(CGRect(x: 64, y: 26, width: 13, height: 13), 6.5, 3)
+            // arms (4) — long capsules tucked under the delts, close to the body
+            zone(CGRect(x: 21, y: 35, width: 10, height: 42), 5, 4)
+            zone(CGRect(x: 69, y: 35, width: 10, height: 42), 5, 4)
+            // core (5) — abs, narrower than the chest
+            zone(CGRect(x: 38, y: 58, width: 24, height: 19), 7, 5)
             // glutes / hips (6)
-            zone(CGRect(x: 33, y: 79, width: 34, height: 16), 8, 6)
-            // legs (7)
-            zone(CGRect(x: 36, y: 97, width: 12, height: 48), 6, 7)
-            zone(CGRect(x: 52, y: 97, width: 12, height: 48), 6, 7)
+            zone(CGRect(x: 34, y: 78, width: 32, height: 17), 8, 6)
+            // legs (7) — thighs flowing into calves
+            zone(CGRect(x: 36, y: 96, width: 12, height: 50), 6, 7)
+            zone(CGRect(x: 52, y: 96, width: 12, height: 50), 6, 7)
         }
         .frame(width: size, height: size * 1.5)
         .accessibilityLabel(area.map { "\($0.rawValue) muscles" } ?? "full body")

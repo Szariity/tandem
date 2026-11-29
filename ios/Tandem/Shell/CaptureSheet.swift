@@ -10,6 +10,9 @@ struct CaptureSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let context: TDModule
+    /// Optional close path for overlay hosts (no presentation to dismiss).
+    var onClose: (() -> Void)? = nil
+    private func close() { if let onClose { onClose() } else { dismiss() } }
     var onFullForm: (TDCaptureParse) -> Void
 
     @State private var text: String
@@ -193,6 +196,7 @@ struct CaptureSheet: View {
             out.append(("Date · " + (d == .today() ? "Today" : d.shortLabel()), TDC.plan))
         }
         if let m = p.minutes { out.append(("Time · " + TDTime.h12(mins: m), TDC.focus)) }
+        if let loc = p.location { out.append(("Place · " + loc, TDC.violet)) }
         if let a = p.amountMinor { out.append(("Amount · " + TDMoney.zar(a), TDC.money)) }
         if p.kind == .task && p.date == nil { out.append(("Lands in Inbox", TDC.plan)) }
         return out
@@ -245,11 +249,13 @@ struct CaptureSheet: View {
                              estimateMin: nil))
             toast.show("Task saved")
         case .event, .block:
-            plan.save(TDItem(id: UUID().uuidString, kind: p.kind == .event ? .event : .block,
-                             title: p.title,
-                             scheduledDate: p.date ?? .today(),
-                             startTime: p.timeString ?? "09:00",
-                             durationMin: 60))
+            var item = TDItem(id: UUID().uuidString, kind: p.kind == .event ? .event : .block,
+                              title: p.title,
+                              scheduledDate: p.date ?? .today(),
+                              startTime: p.timeString ?? "09:00",
+                              durationMin: 60)
+            item.location = p.location
+            plan.save(item)
             toast.show("\(p.kind == .event ? "Event" : "Block") saved")
         case .expense, .income:
             guard let amt = p.amountMinor, amt > 0 else { return }
@@ -265,6 +271,6 @@ struct CaptureSheet: View {
         default: return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        dismiss()
+        close()
     }
 }

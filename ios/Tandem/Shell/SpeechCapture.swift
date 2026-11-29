@@ -7,22 +7,27 @@ import TandemCore
 /// the transcript into the normal capture flow (parser → preview → save).
 struct VoiceCaptureView: View {
     let context: TDModule
+    /// Optional close path for overlay hosts (no presentation to dismiss).
+    var onClose: (() -> Void)? = nil
     var onFullForm: (TDCaptureParse) -> Void
 
     @Environment(\.dismiss) private var dismiss
+
+    private func close() { if let onClose { onClose() } else { dismiss() } }
     @StateObject private var rec = SpeechRecognizer()
     @State private var finished = false
 
     var body: some View {
         if finished {
-            CaptureSheet(context: context, initialText: rec.transcript, onFullForm: onFullForm)
+            CaptureSheet(context: context, onClose: close, initialText: rec.transcript,
+                         onFullForm: onFullForm)
         } else {
             VStack(spacing: 18) {
                 micStage
                 statusLine
                     .frame(minHeight: 64)
                 HStack(spacing: 10) {
-                    Button { dismiss() } label: {
+                    Button { close() } label: {
                         Text("Cancel").font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(TDC.text2)
                             .padding(.horizontal, 18).padding(.vertical, 13)

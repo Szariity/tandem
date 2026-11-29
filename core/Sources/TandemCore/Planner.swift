@@ -19,6 +19,7 @@ public struct TDItem: Equatable, Identifiable {
     public var estimateMin: Int?
     public var allDay: Bool
     public var endDate: TLocalDate?
+    public var location: String?
     public var color: String?
     public var reminderOffsetMin: Int?
     public var rrule: String?
@@ -35,7 +36,8 @@ public struct TDItem: Equatable, Identifiable {
                 delegatedTo: String? = nil, dueDate: TLocalDate? = nil,
                 scheduledDate: TLocalDate? = nil, startTime: String? = nil,
                 durationMin: Int? = nil, estimateMin: Int? = nil, allDay: Bool = false,
-                endDate: TLocalDate? = nil, color: String? = nil, reminderOffsetMin: Int? = nil,
+                endDate: TLocalDate? = nil, location: String? = nil, color: String? = nil,
+                reminderOffsetMin: Int? = nil,
                 rrule: String? = nil, seriesStart: TLocalDate? = nil, seriesID: String? = nil,
                 focusProjectID: String? = nil, focusTaskID: String? = nil,
                 status: String = "open", sortOrder: Double = 0, source: String = "manual") {
@@ -43,7 +45,7 @@ public struct TDItem: Equatable, Identifiable {
         self.projectID = projectID; self.important = important; self.urgentOverride = urgentOverride
         self.delegatedTo = delegatedTo; self.dueDate = dueDate; self.scheduledDate = scheduledDate
         self.startTime = startTime; self.durationMin = durationMin; self.estimateMin = estimateMin
-        self.allDay = allDay; self.endDate = endDate; self.color = color
+        self.allDay = allDay; self.endDate = endDate; self.location = location; self.color = color
         self.reminderOffsetMin = reminderOffsetMin; self.rrule = rrule
         self.seriesStart = seriesStart; self.seriesID = seriesID
         self.focusProjectID = focusProjectID; self.focusTaskID = focusTaskID

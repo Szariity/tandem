@@ -76,11 +76,28 @@ struct RootView: View {
                 openFullForm(p)
             }
         }
-        .sheet(isPresented: $showVoice, onDismiss: { voiceArmed = false }) {
-            VoiceCaptureView(context: module) { p in
-                showVoice = false
-                openFullForm(p)
+        // Voice mode is an in-app overlay, not a .sheet — sheets defer during an
+        // active gesture, which is why hold used to "fire" only on finger release.
+        .overlay(alignment: .bottom) {
+            Group {
+                if showVoice {
+                    ZStack(alignment: .bottom) {
+                        Color.black.opacity(0.32).ignoresSafeArea()
+                            .onTapGesture { showVoice = false; voiceArmed = false }
+                        VoiceCaptureView(context: module,
+                                         onClose: { showVoice = false; voiceArmed = false }) { p in
+                            showVoice = false
+                            voiceArmed = false
+                            openFullForm(p)
+                        }
+                        .padding(.top, 16)
+                        .background(TDC.bg.opacity(0.98))
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
             }
+            .animation(.spring(duration: 0.28), value: showVoice)
         }
         .sheet(isPresented: $showScan, onDismiss: { voiceArmed = false }) {
             if ReceiptScanner.supported {
@@ -143,7 +160,7 @@ struct RootView: View {
     }
 
     private func tabButton(_ m: TDModule) -> some View {
-        Button { TDHaptics.tick(); module = m } label: {
+        Button { TDHaptics.thunk(); module = m } label: {
             VStack(spacing: 3) {
                 Image(systemName: m.icon).font(.system(size: 18))
                 Text(m.label).font(.system(size: 10, weight: .semibold))
@@ -302,7 +319,7 @@ struct RootView: View {
 
     private func sidebarRow(_ m: TDModule, p: CGFloat) -> some View {
         let on = module == m
-        return Button { TDHaptics.tick(); module = m } label: {
+        return Button { TDHaptics.thunk(); module = m } label: {
             HStack(spacing: 12) {
                 Image(systemName: m.icon)
                     .font(.system(size: 19))

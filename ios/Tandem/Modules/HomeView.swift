@@ -38,17 +38,25 @@ struct HomeView: View {
                         HStack(alignment: .top, spacing: 14) {
                             VStack(spacing: 14) {
                                 ForEach(Array(vis.enumerated()).filter { $0.offset % 2 == 0 }.map(\.element), id: \.self) {
-                                    card($0, today: today, now: now)
+                                    cardShell($0, today: today, now: now)
                                 }
                             }
                             VStack(spacing: 14) {
                                 ForEach(Array(vis.enumerated()).filter { $0.offset % 2 == 1 }.map(\.element), id: \.self) {
-                                    card($0, today: today, now: now)
+                                    cardShell($0, today: today, now: now)
                                 }
                             }
                         }
                     } else {
-                        ForEach(vis, id: \.self) { card($0, today: today, now: now) }
+                        ForEach(vis, id: \.self) { cardShell($0, today: today, now: now) }
+                    }
+                    if !hiddenSet.isEmpty {
+                        Button { showCustom = true } label: {
+                            Text("\(hiddenSet.count) hidden card\(hiddenSet.count == 1 ? "" : "s") — manage")
+                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text3)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, sizeClass == .regular ? 28 : 20)
@@ -85,6 +93,32 @@ struct HomeView: View {
         }
     }
 
+    /// Card + drag-to-reorder + long-press hide — the customize surface lives ON the cards.
+    private func cardShell(_ id: String, today: TLocalDate, now: Int) -> some View {
+        card(id, today: today, now: now)
+            .draggable(id)
+            .dropDestination(for: String.self) { ids, _ in
+                if let d = ids.first { moveCard(d, before: id) }
+                return true
+            }
+            .contextMenu {
+                Button {
+                    var h = hiddenSet; h.insert(id)
+                    homeHidden = h.joined(separator: ",")
+                } label: {
+                    Label("Hide card", systemImage: "eye.slash")
+                }
+            }
+    }
+
+    private func moveCard(_ dragged: String, before target: String) {
+        var ids = cardIDs
+        guard let f = ids.firstIndex(of: dragged), let t = ids.firstIndex(of: target), f != t else { return }
+        let el = ids.remove(at: f)
+        ids.insert(el, at: t > f ? t - 1 : t)   // drop goes before the target card
+        homeOrder = ids.joined(separator: ",")
+    }
+
     // MARK: glance strip — the whole day in one line of chips
 
     private func glanceStrip(_ today: TLocalDate) -> some View {
@@ -118,11 +152,6 @@ struct HomeView: View {
                     .font(.system(size: 14)).foregroundStyle(TDC.text2)
             }
             Spacer()
-            Button { showCustom = true } label: {
-                Image(systemName: "slider.horizontal.3").font(.system(size: 15)).foregroundStyle(TDC.text2)
-                    .frame(width: 40, height: 40).tdGlass(Circle(), interactive: true)
-            }
-            .buttonStyle(.tdPressable)
             if sizeClass == .compact {
                 Button { goTo(.settings) } label: {
                     Image(systemName: "gearshape.fill").font(.system(size: 17)).foregroundStyle(TDC.text2)

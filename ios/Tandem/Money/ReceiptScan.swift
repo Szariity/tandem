@@ -66,15 +66,22 @@ struct ReceiptScan {
     var amountMinor: Int64? = nil
     var date: Date? = nil
 
-    /// OCR every scanned page; prefer the first result that found an amount.
+    var confidence = 0   // 0 nothing · 1 has an amount · 2 amount on a "total" line
+
+    /// OCR every scanned page; pick the page that actually found a total.
+    /// Results come back in arbitrary order — index them, don't take "first".
     static func readBest(_ images: [UIImage], completion: @escaping (ReceiptScan) -> Void) {
         guard !images.isEmpty else { completion(ReceiptScan()); return }
-        var results: [ReceiptScan] = [], left = images.count
-        for img in images {
+        var results: [ReceiptScan?] = Array(repeating: nil, count: images.count)
+        var left = images.count
+        for (i, img) in images.enumerated() {
             read(img) { r in
-                results.append(r); left -= 1
+                results[i] = r; left -= 1
                 if left == 0 {
-                    completion(results.first { $0.amountMinor != nil } ?? results[0])
+                    let done = results.compactMap { $0 }
+                    completion(done.max {
+                        ($0.confidence, $0.amountMinor ?? 0) < ($1.confidence, $1.amountMinor ?? 0)
+                    } ?? ReceiptScan())
                 }
             }
         }
@@ -94,15 +101,26 @@ struct ReceiptScan {
         }
     }
 
+    // digits + any separators ending in ".NN" — handles "$2,504.13", "R1 234,56",
+    // "850.00". Value = all digits with last two as decimals, so separators
+    // (space, comma, period, apostrophe, NBSP) can never mangle the number.
     private static let moneyRe = try! NSRegularExpression(
-        pattern: #"R?\s?(\d[\d ]*[.,]\d{2})"#)
+        pattern: #"(\d[\d\u{00A0} .,']*[.,]\d{2})"#)
     private static let totalRe = try! NSRegularExpression(
-        pattern: #"(?i)total|amount\s*due|to\s*pay|balance\s*due|due"#)
-    // payment-breakdown lines are never the total itself
+        pattern: #"(?i)\btotal\b|amount\s*due|to\s*pay|balance\s*due|grand\s*amount"#)
+    // payment/breakdown lines are never the total itself — "subtotal" and "tax"
+    // both contain "total"/amounts but must lose to the real Total line
     private static let skipRe = try! NSRegularExpression(
-        pattern: #"(?i)subtotal|change|tender|cash|visa|mastercard|eft|rounding|discount|loyalty|points|vat|tax"#)
+        pattern: #"(?i)subtotal|change|tender|\bcash\b|visa|master|amex|eft|rounding|discount|loyalty|points|vat|tax|tip\b|paid|card\b|auth|approval|ref\b"#)
     private static let dateRe = try! NSRegularExpression(
         pattern: #"\b\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b"#)
+
+    /// digits-only → /100 decimal (last two digits are cents)
+    private static func amountValue(_ s: Substring) -> Double? {
+        let digits = s.filter(\.isNumber)
+        guard digits.count >= 3, let v = Double(String(digits)) else { return nil }
+        return v / 100
+    }
 
     private static func parse(_ lines: [String]) -> ReceiptScan {
         var out = ReceiptScan()
@@ -122,10 +140,8 @@ struct ReceiptScan {
             let isTotalLine = totalRe.firstMatch(in: l, range: range) != nil
             let skip = skipRe.firstMatch(in: l, range: range) != nil && !isTotalLine
             for m in moneyRe.matches(in: l, range: range) {
-                guard let r = Range(m.range(at: 1), in: l) else { continue }
-                let s = l[r].replacingOccurrences(of: " ", with: "")
-                    .replacingOccurrences(of: ",", with: ".")
-                guard let v = Double(s) else { continue }
+                guard let r = Range(m.range(at: 1), in: l),
+                      let v = amountValue(l[r]) else { continue }
                 if isTotalLine { keywordHit = max(keywordHit, v) }
                 else if !skip { best = max(best, v) }
             }
@@ -136,8 +152,13 @@ struct ReceiptScan {
                 out.date = parseDate(String(l[r]))
             }
         }
-        let total = keywordHit > 0 ? keywordHit : best
-        if total > 0 { out.amountMinor = Int64((total * 100).rounded()) }
+        if keywordHit > 0 {
+            out.amountMinor = Int64((keywordHit * 100).rounded())
+            out.confidence = 2
+        } else if best > 0 {
+            out.amountMinor = Int64((best * 100).rounded())
+            out.confidence = 1
+        }
         return out
     }
 

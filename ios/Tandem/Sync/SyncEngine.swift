@@ -107,7 +107,7 @@ final class SyncEngine {
             let body = try? JSONSerialization.data(withJSONObject: [
                 "device_id": self.deviceID, "nonce": nonce])
             guard let body,
-                  await self.request(path: "/sync/claim", method: "POST", body: body, quiet: true) != nil else {
+                  await self.request(path: "/sync/claim", method: "POST", body: body) != nil else {
                 await MainActor.run { self.linking = false }
                 return
             }
@@ -261,9 +261,9 @@ final class SyncEngine {
             lastSeq = maxSeq
             kvSet("sync.last_seq", String(maxSeq))
         }
-        if applied > 0 {
-            await MainActor.run { self.lastSyncAt = Date(); self.lastError = nil }
-        }
+        // a parsed response IS a successful sync — update even when 0 rows moved,
+        // otherwise "Synced at" freezes whenever nothing changed
+        await MainActor.run { self.lastSyncAt = Date(); self.lastError = nil }
     }
 
     private func pendingRows() -> Int {

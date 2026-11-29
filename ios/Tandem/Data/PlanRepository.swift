@@ -116,6 +116,7 @@ final class PlanRepository {
                startTime: r["start_time"], durationMin: r["duration_min"],
                estimateMin: r["estimate_min"], allDay: (r["all_day"] as Int) != 0,
                endDate: (r["end_date"] as String?).flatMap(TLocalDate.init(iso:)),
+               location: r["location"],
                color: r["color"], reminderOffsetMin: r["reminder_offset_min"],
                rrule: r["rrule"],
                seriesStart: (r["series_start"] as String?).flatMap(TLocalDate.init(iso:)),
@@ -139,15 +140,15 @@ final class PlanRepository {
         try d.execute(sql: """
             INSERT INTO item (id, created_at, updated_at, kind, title, notes, project_id,
                 important, urgent_override, delegated_to, due_date, scheduled_date, start_time,
-                duration_min, estimate_min, all_day, end_date, color, reminder_offset_min,
+                duration_min, estimate_min, all_day, end_date, location, color, reminder_offset_min,
                 rrule, series_start, series_id, focus_project_id, focus_task_id, status, sort_order, source)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, arguments: [i.id, TandemDatabase.now(), TandemDatabase.now(), i.kind.rawValue,
                              i.title, i.notes, i.projectID, i.important ? 1 : 0,
                              i.urgentOverride.map { $0 ? 1 : 0 }, i.delegatedTo,
                              i.dueDate?.iso, i.scheduledDate?.iso, i.startTime,
                              i.durationMin, i.estimateMin, i.allDay ? 1 : 0, i.endDate?.iso,
-                             i.color, i.reminderOffsetMin, i.rrule, i.seriesStart?.iso,
+                             i.location, i.color, i.reminderOffsetMin, i.rrule, i.seriesStart?.iso,
                              i.seriesID, i.focusProjectID, i.focusTaskID, i.status,
                              i.sortOrder, i.source])
     }
