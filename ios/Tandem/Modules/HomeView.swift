@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(PlanStore.self) private var plan
     @Environment(FocusStore.self) private var focus
     @Environment(TrainStore.self) private var train
+    @Environment(SyncEngine.self) private var sync
     @Environment(\.horizontalSizeClass) private var sizeClass
     var goTo: (TDModule) -> Void
     var openItem: (ItemFormRequest) -> Void
@@ -65,6 +66,26 @@ struct HomeView: View {
                 .onPreferenceChange(CardFrameKey.self) { frames = $0 }
             }
             .scrollIndicators(.hidden)
+            .refreshable { await sync.cycleAndWait() }
+            .overlay(alignment: .bottom) {
+                if arranging {
+                    Button { arranging = false } label: {
+                        Text("Done").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 26).padding(.vertical, 12)
+                            .background(LinearGradient(colors: [TDC.brand1, TDC.brand2],
+                                                       startPoint: .leading, endPoint: .trailing),
+                                        in: Capsule())
+                            .shadow(color: TDC.brand2.opacity(0.45), radius: 12, y: 5)
+                    }
+                    .buttonStyle(.tdPressable)
+                    .padding(.bottom, 96)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(duration: 0.3), value: arranging)
+            .onChange(of: arranging) { _, on in
+                if !on { dragging = nil; dragLift = .zero }
+            }
         }
         .sheet(isPresented: $showTriage) { LaterTriageView() }
         .sheet(isPresented: $showCustom) { HomeCustomizeSheet(order: $homeOrder, hidden: $homeHidden) }
@@ -95,8 +116,9 @@ struct HomeView: View {
         }
     }
 
-    // MARK: live drag-reorder — hold to lift a card, others slide aside (iOS-home feel)
+    // MARK: arrange mode — hold a card → "Arrange cards" → everything drags (iOS-home feel)
 
+    @State private var arranging = false
     @State private var dragging: String? = nil
     @State private var dragLift: CGSize = .zero
     @State private var frames: [String: CGRect] = [:]
@@ -108,7 +130,8 @@ struct HomeView: View {
         }
     }
 
-    /// Card + hold-drag reorder + long-press hide — the customize surface lives ON the cards.
+    /// Card + reorder + hide. Reorder only lives in arrange mode — always-on drag
+    /// gestures fight the ScrollView's pan and kill scrolling.
     private func cardShell(_ id: String, today: TLocalDate, now: Int) -> some View {
         card(id, today: today, now: now)
             .background(
@@ -121,8 +144,11 @@ struct HomeView: View {
             .shadow(color: .black.opacity(dragging == id ? 0.22 : 0), radius: 18, y: 8)
             .zIndex(dragging == id ? 2 : 0)
             .animation(.spring(duration: 0.25), value: dragging == id)
-            .highPriorityGesture(cardGesture(id))
+            .highPriorityGesture(cardGesture(id), including: arranging ? .all : .none)
             .contextMenu {
+                Button { arranging = true } label: {
+                    Label("Arrange cards", systemImage: "square.grid.2x2")
+                }
                 Button {
                     var h = hiddenSet; h.insert(id)
                     homeHidden = h.joined(separator: ",")
@@ -132,13 +158,10 @@ struct HomeView: View {
             }
     }
 
-    /// Long-press arms the drag; the DragGesture only claims the touch once the
-    /// finger moves — a stationary hold still opens the context menu (hide card).
+    /// Plain drag — only armed while arranging, so it owns the touch outright.
     private func cardGesture(_ id: String) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.4)
-            .sequenced(before: DragGesture(minimumDistance: 8, coordinateSpace: .named("homeCards")))
-            .onChanged { v in
-                guard case .second(true, let d) = v, let d else { return }
+        DragGesture(minimumDistance: 6, coordinateSpace: .named("homeCards"))
+            .onChanged { d in
                 if dragging != id { dragging = id; dragLift = .zero; TDHaptics.thunk() }
                 dragLift = d.translation
                 if let target = nearestCard(to: d.location, excluding: id) {
