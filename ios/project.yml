@@ -21,7 +21,7 @@ targets:
         CFBundleName: Tandem
         CFBundleDisplayName: Tandem
         CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "2"
+        CFBundleVersion: "3"
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: "Unlock Tandem Money"

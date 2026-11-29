@@ -172,14 +172,14 @@ struct RootView: View {
     }
 
     /// One deterministic recognizer instead of fighting Button's internal gestures:
-    /// touch-down arms a 0.45s timer — release early = tap, timer fires while held = hold.
+    /// touch-down arms a 0.25s timer — release early = tap, timer fires while held = hold.
     private var tapOrHold: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { v in
                 if abs(v.translation.width) > 24 || abs(v.translation.height) > 24 { movedFar = true }
                 guard !pressing else { return }
                 pressing = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                     if pressing && !movedFar { voiceArmed = true; holdCapture() }
                 }
             }

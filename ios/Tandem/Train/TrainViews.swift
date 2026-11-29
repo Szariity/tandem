@@ -256,6 +256,7 @@ struct TrainPlayerView: View {
     @State private var restUntil: Date? = nil
     @State private var restingFor = 0
     @State private var showFinish = false
+    @State private var showQuitConfirm = false
     @State private var declined = Set<String>()
 
     var body: some View {
@@ -279,8 +280,15 @@ struct TrainPlayerView: View {
                 Text("Exercise \(s.idx + 1) of \(s.exercises.count)")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text2)
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").foregroundStyle(TDC.text3) }
+                Button { showQuitConfirm = true } label: { Image(systemName: "xmark").foregroundStyle(TDC.text3) }
                     .buttonStyle(.plain)
+                    .confirmationDialog("Workout in progress", isPresented: $showQuitConfirm) {
+                        Button("Minimize — keep it running") { dismiss() }
+                        Button("End workout — discard", role: .destructive) {
+                            store.discardSession()
+                            dismiss()
+                        }
+                    }
             }
 
             ScrollView {
