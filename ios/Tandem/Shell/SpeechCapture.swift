@@ -17,15 +17,21 @@ struct VoiceCaptureView: View {
     @StateObject private var rec = SpeechRecognizer()
     @State private var finished = false
 
+    @State private var stageUp = false   // mic disc floats up on entry
+
     var body: some View {
         if finished {
             CaptureSheet(context: context, initialText: rec.transcript,
                          onClose: close, onFullForm: onFullForm)
         } else {
-            VStack(spacing: 18) {
+            VStack(spacing: 14) {
                 micStage
+                    .offset(y: stageUp ? 0 : 44)
+                    .opacity(stageUp ? 1 : 0)
+                waveRow
+                    .opacity(stageUp ? 1 : 0)
                 statusLine
-                    .frame(minHeight: 64)
+                    .frame(minHeight: 58)
                 HStack(spacing: 10) {
                     Button { close() } label: {
                         Text("Cancel").font(.system(size: 15, weight: .semibold))
@@ -51,17 +57,33 @@ struct VoiceCaptureView: View {
                     .buttonStyle(.tdPressable)
                     .disabled(rec.transcript.isEmpty)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 8)
             }
-            .padding(.bottom, 22)
-            .presentationDetents([.height(400)])
-            .presentationDragIndicator(.visible)
-            .onAppear { Task { await rec.start() } }
+            .padding(.top, 24).padding(.bottom, 18).padding(.horizontal, 10)
+            .onAppear {
+                withAnimation(.spring(duration: 0.45).delay(0.06)) { stageUp = true }
+                Task { await rec.start() }
+            }
             .onChange(of: rec.listening) { _, l in
                 if !l && !rec.transcript.isEmpty { finished = true }
             }
             .onDisappear { rec.stop() }
         }
+    }
+
+    /// Live level history as bars — Voice Memos style. Reacts to your actual
+    /// voice, which is the biggest "yes, it's listening" cue there is.
+    private var waveRow: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(rec.levels.enumerated()), id: \.offset) { _, lv in
+                Capsule()
+                    .fill(LinearGradient(colors: [TDC.brand1.opacity(0.9), TDC.brand2],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 4, height: max(5, 40 * lv))
+            }
+        }
+        .frame(height: 44)
+        .opacity(rec.denied || rec.micError ? 0.25 : 1)
     }
 
     /// Mic stage: spinning loader while the engine warms up, ripples once live.
@@ -150,6 +172,8 @@ final class SpeechRecognizer: ObservableObject {
     @Published var listening = false
     @Published var denied = false      // permissions off
     @Published var micError = false    // engine/session failed to start
+    /// Rolling RMS history (rightmost = latest) — drives the live waveform.
+    @Published var levels: [CGFloat] = Array(repeating: 0.05, count: 30)
 
     private var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-ZA")) ?? SFSpeechRecognizer()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -194,6 +218,18 @@ final class SpeechRecognizer: ObservableObject {
         input.installTap(onBus: 0, bufferSize: 1024,
                          format: input.outputFormat(forBus: 0)) { [weak self] buf, _ in
             self?.request?.append(buf)
+            // RMS of this buffer → one waveform bar (downsample x4 for speed)
+            let n = Int(buf.frameLength)
+            guard n >= 4, let ch = buf.floatChannelData?[0] else { return }
+            var sum: Float = 0
+            let step = 4
+            for i in stride(from: 0, to: n, by: step) { let v = ch[i]; sum += v * v }
+            let lv = min(1, CGFloat(sqrtf(sum / Float(n / step))) * 7)
+            Task { @MainActor [weak self] in
+                guard let self, self.listening else { return }
+                self.levels.removeFirst()
+                self.levels.append(lv)
+            }
         }
         engine.prepare()
         do {
@@ -212,6 +248,9 @@ final class SpeechRecognizer: ObservableObject {
         request = nil
         task = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        Task { @MainActor in self.listening = false }
+        Task { @MainActor in
+            self.listening = false
+            self.levels = Array(repeating: 0.05, count: 30)
+        }
     }
 }

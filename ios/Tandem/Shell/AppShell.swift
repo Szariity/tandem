@@ -90,14 +90,20 @@ struct RootView: View {
                             voiceArmed = false
                             openFullForm(p)
                         }
-                        .padding(.top, 16)
                         .background(TDC.bg.opacity(0.98))
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+                        // floating card: margins all around, capped width on iPad
+                        .padding(.horizontal, sizeClass == .regular ? 0 : 16)
+                        .padding(.bottom, sizeClass == .regular ? 40 : 26)
+                        .frame(maxWidth: 480)
+                        .transition(.scale(scale: 0.7, anchor: .bottom)
+                            .combined(with: .move(edge: .bottom))
+                            .combined(with: .opacity))
                     }
                 }
             }
-            .animation(.spring(duration: 0.28), value: showVoice)
+            .animation(.spring(response: 0.38, dampingFraction: 0.82), value: showVoice)
         }
         .sheet(isPresented: $showScan, onDismiss: { voiceArmed = false }) {
             if ReceiptScanner.supported {
