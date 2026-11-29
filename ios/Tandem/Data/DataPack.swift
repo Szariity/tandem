@@ -65,9 +65,16 @@ enum DataPack {
                           userInfo: [NSLocalizedDescriptionKey: "not a Tandem pack"])
         }
         var applied = 0
+        let now = TandemDatabase.now()
         try db.write { d in
             if (doc["replace"] as? Bool) == true {
-                for t in tables { try d.execute(sql: "DELETE FROM \(t)") }
+                // Tombstone, never hard-delete — the wipe must propagate: every row
+                // marked dirty+deleted pushes to the server, so the OTHER device
+                // loses its demo rows too instead of keeping them forever.
+                for t in tables {
+                    try d.execute(sql: "UPDATE \(t) SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL",
+                                  arguments: [now, now])
+                }
             }
             for t in tables {
                 guard let rows = packTables[t] else { continue }
@@ -75,6 +82,10 @@ enum DataPack {
                 for var row in rows {
                     guard row["id"] is String else { continue }
                     row["dirty"] = 1
+                    // stamp fresh: imported rows must win LWW over the wipe's
+                    // tombstones on other devices, or they'd arrive already dead
+                    row["updated_at"] = now
+                    row.removeValue(forKey: "deleted_at")
                     let keys = cols.filter { row[$0] != nil }
                     let marks = keys.map { _ in "?" }.joined(separator: ",")
                     let args = StatementArguments(keys.map { dbValue(row[$0]!) })
