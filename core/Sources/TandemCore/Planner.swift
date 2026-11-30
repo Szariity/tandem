@@ -25,6 +25,9 @@ public struct TDItem: Equatable, Identifiable {
     public var rrule: String?
     public var seriesStart: TLocalDate?
     public var seriesID: String?
+    /// Set on occurrence rows spawned by completing a recurring item — the
+    /// parent keeps its rrule; the child freezes one date's done/skip state.
+    public var occurrenceDate: TLocalDate?
     public var focusProjectID: String?
     public var focusTaskID: String?
     public var status: String              // open | done | skipped
@@ -39,6 +42,7 @@ public struct TDItem: Equatable, Identifiable {
                 endDate: TLocalDate? = nil, location: String? = nil, color: String? = nil,
                 reminderOffsetMin: Int? = nil,
                 rrule: String? = nil, seriesStart: TLocalDate? = nil, seriesID: String? = nil,
+                occurrenceDate: TLocalDate? = nil,
                 focusProjectID: String? = nil, focusTaskID: String? = nil,
                 status: String = "open", sortOrder: Double = 0, source: String = "manual") {
         self.id = id; self.kind = kind; self.title = title; self.notes = notes
@@ -48,6 +52,7 @@ public struct TDItem: Equatable, Identifiable {
         self.allDay = allDay; self.endDate = endDate; self.location = location; self.color = color
         self.reminderOffsetMin = reminderOffsetMin; self.rrule = rrule
         self.seriesStart = seriesStart; self.seriesID = seriesID
+        self.occurrenceDate = occurrenceDate
         self.focusProjectID = focusProjectID; self.focusTaskID = focusTaskID
         self.status = status; self.sortOrder = sortOrder; self.source = source
     }
@@ -141,7 +146,8 @@ extension TLocalDate {
 
 public enum TDRecurrence {
     /// Does an item with `rrule` (and `seriesStart`) occur on `date`?
-    /// Supports: FREQ=DAILY, FREQ=WEEKLY with optional BYDAY=MO,TU,…, FREQ=MONTHLY (same day-of-month).
+    /// Supports: FREQ=DAILY|WEEKLY|MONTHLY|YEARLY, BYDAY=MO,TU,…, INTERVAL=N
+    /// ("every 2 weeks", "every 3 months").
     public static func occursOn(rrule: String?, seriesStart: TLocalDate?, date: TLocalDate) -> Bool {
         guard let rule = rrule, let start = seriesStart else { return false }
         guard date >= start else { return false }
@@ -149,21 +155,33 @@ public enum TDRecurrence {
             let kv = p.split(separator: "=")
             if kv.count == 2 { dict[String(kv[0])] = String(kv[1]) }
         }
+        let interval = max(1, Int(params["INTERVAL"] ?? "1") ?? 1)
         switch params["FREQ"] {
-        case "DAILY": return true
+        case "DAILY":
+            return daysBetween(start, date) % interval == 0
         case "WEEKLY":
+            if daysBetween(start, date) / 7 % interval != 0 { return false }
             if let byday = params["BYDAY"] {
                 let days = byday.split(separator: ",").map { dayCode($0.trimmingCharacters(in: .whitespaces)) }
                 return days.contains(date.weekdayMon())
             }
             return date.weekdayMon() == start.weekdayMon()
         case "MONTHLY":
-            if let byday = params["BYDAY"] { // e.g. "-1FR" last Friday — not needed for v1 seeds
-                _ = byday; return false
-            }
+            let mDelta = (date.year - start.year) * 12 + date.month - start.month
+            guard mDelta % interval == 0 else { return false }
             return date.day == start.day || (date.day == date.yearMonth.daysInMonth() && start.day > date.yearMonth.daysInMonth())
+        case "YEARLY":
+            return date.month == start.month && date.day == start.day
         default: return false
         }
+    }
+
+    /// Calendar-day difference between two local dates (date - start).
+    private static func daysBetween(_ start: TLocalDate, _ date: TLocalDate) -> Int {
+        let cal = Calendar.current
+        let s = cal.startOfDay(for: start.toDate(calendar: cal))
+        let e = cal.startOfDay(for: date.toDate(calendar: cal))
+        return cal.dateComponents([.day], from: s, to: e).day ?? 0
     }
 
     private static func dayCode(_ s: String) -> Int {

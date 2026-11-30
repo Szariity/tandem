@@ -119,12 +119,24 @@ final class MoneyStore {
     /// Post an upcoming item as a real transaction ("Mark paid").
     func markPaid(_ up: TDUpcoming) {
         let txn = TDTransaction(
-            id: UUID().uuidString, type: .expense, amountMinor: up.amountMinor,
+            id: UUID().uuidString, type: up.type, amountMinor: up.amountMinor,
             date: up.date < .today() ? .today() : up.date,
             categoryID: up.categoryID, accountID: up.accountID,
             payee: up.name, notes: "")
         transactions.append(txn)
         repo?.markPaid(up, txn: txn)
         upcoming.removeAll { $0.id == up.id }
+    }
+
+    /// Capture "netflix R199 monthly" → a recurring_rule + scheduled occurrences.
+    /// Each due date lands in Upcoming; Mark paid posts the actual txn.
+    func addRecurring(name: String, type: TDTxType, amountMinor: Int64, rrule: String, seriesStart: TLocalDate) {
+        let ruleID = UUID().uuidString
+        repo?.addRecurringRule(id: ruleID, name: name.isEmpty ? "Recurring" : name, type: type,
+                               amountMinor: amountMinor,
+                               categoryID: TDDemo.ns + ".cat.uncategorised",
+                               accountID: defaultAccount?.id ?? "",
+                               rrule: rrule, seriesStart: seriesStart)
+        upcoming = (repo?.load().upcoming ?? upcoming)
     }
 }

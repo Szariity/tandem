@@ -196,6 +196,24 @@ struct TilePreviewSheet: View {
                     Text("\(slots.count) exercise\(slots.count == 1 ? "" : "s") · ~\(est) min")
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    // "what do you have" — hotel-room filtering (equipment plumbing
+                    // already lives in the engine; this just toggles the set)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(["wall", "chair", "table", "door_towel"], id: \.self) { e in
+                                let on = store.equipment.contains(e)
+                                Button {
+                                    var set = store.equipment
+                                    if on { set.remove(e) } else { set.insert(e) }
+                                    store.setEquipment(set)
+                                } label: {
+                                    TDChip(title: e.replacingOccurrences(of: "_", with: " "),
+                                           selected: on, accent: TDC.train)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                     ForEach(slots, id: \.exercise.id) { s in
                         Button { withAnimation(.spring(duration: 0.25)) { if expanded.contains(s.exercise.id) { expanded.remove(s.exercise.id) } else { expanded.insert(s.exercise.id) } } } label: {
                             HStack(spacing: 12) {
@@ -258,6 +276,7 @@ struct TrainPlayerView: View {
     @State private var showFinish = false
     @State private var showQuitConfirm = false
     @State private var declined = Set<String>()
+    @State private var prFlash = false
 
     var body: some View {
         ZStack {
@@ -300,6 +319,12 @@ struct TrainPlayerView: View {
                         Text("\(ex.ladder.name) · Level \(ex.exercise.rung + 1) of \(store.rungs(of: ex.ladder.id).count)")
                             .font(.system(size: 12)).foregroundStyle(TDC.text2)
                         Text(targetLine(ex)).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.train)
+                        if let w = ex.warmupTarget {
+                            Text("Warm-up ~\(w) light reps first").font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.warning)
+                        }
+                        if let h = ex.lastHint {
+                            Text(h).font(.system(size: 11)).foregroundStyle(TDC.text3)
+                        }
                         ForEach(ex.exercise.cues.prefix(3), id: \.self) { c in
                             Text("· \(c)").font(.system(size: 11)).foregroundStyle(TDC.text3)
                         }
@@ -355,7 +380,7 @@ struct TrainPlayerView: View {
                     HStack(spacing: 8) {
                         ForEach([("Easy", "easy"), ("Good", "good"), ("Hard", "hard"), ("Failed", "failed")], id: \.1) { label, key in
                             let sug = store.suggested(ex) == key
-                            Button { TDHaptics.tick(); store.rateExercise(key); store.nextExercise(); restUntil = nil; stepper = ex.target } label: {
+                            Button { TDHaptics.tick(); store.rateExercise(key); store.nextExercise(); restUntil = nil; stepper = ex.target; prFlash = false } label: {
                                 Text(label).font(.system(size: 13, weight: .bold))
                                     .foregroundStyle(sug ? .white : TDC.text)
                                     .padding(.horizontal, 14).padding(.vertical, 10)
@@ -379,9 +404,17 @@ struct TrainPlayerView: View {
                 }
                 .foregroundStyle(TDC.train).buttonStyle(.plain)
                 .onAppear { stepper = ex.target }
+                if prFlash {
+                    Text("New PR").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(TDC.positive, in: Capsule())
+                }
                 Button {
                     TDHaptics.thunk()
-                    store.logSet(stepper)
+                    if store.logSet(stepper) {
+                        prFlash = true
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
                     if ex.actuals.count + 1 <= ex.setsPlanned {
                         restingFor = ex.restSec; restUntil = Date().addingTimeInterval(TimeInterval(ex.restSec))
                     }

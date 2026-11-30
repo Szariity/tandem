@@ -35,21 +35,49 @@ enum TDNotify {
                                               content: n, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
         }
 
-        // task reminders — items due today/tomorrow at 09:00 (or their reminder offset)
+        // task reminders — untimed tasks anchor at 09:00 on the due day and the
+        // offset is minutes BEFORE that ("a day before" → 09:00 yesterday).
         for item in plan.items where item.status == "open" && item.kind == .task {
             guard let due = item.dueDate else { continue }
             let delta = due.toDate().timeIntervalSince(today.toDate()) / 86400
             guard delta >= 0 && delta <= 2 else { continue }
-            var comps = Calendar.current.dateComponents([.year, .month, .day], from: due.toDate())
-            let offsetMin = item.reminderOffsetMin ?? 540 // default 09:00
-            comps.hour = min(23, max(0, offsetMin / 60)); comps.minute = offsetMin % 60
-            guard let fire = comps.date, fire > Date() else { continue }
+            let fireDate = Calendar.current.date(
+                byAdding: .minute, value: -(item.reminderOffsetMin ?? 0),
+                to: Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: due.toDate()) ?? due.toDate())
+            guard let f = fireDate, f > Date() else { continue }
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: f)
             let n = UNMutableNotificationContent()
             n.title = item.title
             n.body = "Due \(due == today ? "today" : due.shortLabel())"
             n.sound = .default
             reqs.append(UNNotificationRequest(identifier: "task-\(item.id)",
                                               content: n, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+        }
+
+        // timed items with an explicit reminder — "remind me 30 min before"
+        // fires at start - offset. Recurring items expand over the next 3 days.
+        for item in plan.items where item.status == "open" && item.kind != .task {
+            guard let off = item.reminderOffsetMin, let st = item.startTime,
+                  let anchor = TDTime.minutes(st) else { continue }
+            var dates: [TLocalDate] = []
+            if let d = item.scheduledDate { dates.append(d) }
+            if let r = item.rrule, let s = item.seriesStart {
+                for o in 1..<3 where TDRecurrence.occursOn(rrule: r, seriesStart: s, date: today.addDays(o)) {
+                    dates.append(today.addDays(o))
+                }
+            }
+            for d in dates {
+                let day0 = Calendar.current.startOfDay(for: d.toDate())
+                guard let f = Calendar.current.date(byAdding: .minute, value: anchor - off, to: day0),
+                      f > Date() else { continue }
+                let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: f)
+                let n = UNMutableNotificationContent()
+                n.title = item.title
+                n.body = off == 0 ? "Starting now" : "Starts at \(st) — in \(off) min"
+                n.sound = .default
+                reqs.append(UNNotificationRequest(identifier: "item-\(item.id)-\(d.iso)",
+                                                  content: n, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+            }
         }
         reqs.forEach { c.add($0) }
     }

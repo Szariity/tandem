@@ -201,6 +201,11 @@ struct CaptureSheet: View {
         else if p.allDay { out.append(("All day", TDC.violet)) }
         if let loc = p.location { out.append(("Place · " + loc, TDC.violet)) }
         if let a = p.amountMinor { out.append(("Amount · " + TDMoney.zar(a), TDC.money)) }
+        if let d = p.durationMin { out.append(("Dur · \(d)m", TDC.focus)) }
+        if p.recur != nil { out.append(("Repeats", TDC.plan)) }
+        if let rm = p.reminderMin { out.append((rm == 0 ? "Remind me" : "Remind \(rm)m before"), TDC.info) }
+        let n = TDCapture.split(text).count
+        if n > 1 { out.append(("×\(n) items", TDC.info)) }
         if p.kind == .task && p.date == nil { out.append(("Lands in Inbox", TDC.plan)) }
         return out
     }
@@ -242,6 +247,27 @@ struct CaptureSheet: View {
 
     private func save() {
         let p = parsed
+        // "pay rent and buy milk" → two items (each side must stand on its own);
+        // "buy milk and bread" stays one. Money never splits — it's one charge.
+        if p.kind == .task || p.kind == .event || p.kind == .block {
+            let pieces = TDCapture.split(text)
+            if pieces.count > 1 {
+                for piece in pieces {
+                    saveParse(TDCapture.parse(piece, preferred: p.kind, today: .today(),
+                                              nowMinutes: TDTime.nowMinutes()))
+                }
+                toast.show("\(pieces.count) items saved")
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                close()
+                return
+            }
+        }
+        saveParse(p)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        close()
+    }
+
+    private func saveParse(_ p: TDCaptureParse) {
         switch p.kind {
         case .task:
             let scheduled = p.minutes != nil
@@ -249,32 +275,43 @@ struct CaptureSheet: View {
                              dueDate: scheduled ? nil : p.date,
                              scheduledDate: scheduled ? (p.date ?? .today()) : nil,
                              startTime: p.timeString,
-                             estimateMin: nil))
+                             estimateMin: p.durationMin,
+                             reminderOffsetMin: p.reminderMin,
+                             rrule: p.recur, seriesStart: p.recur != nil ? (p.date ?? .today()) : nil))
             toast.show("Task saved")
         case .event, .block:
             var item = TDItem(id: UUID().uuidString, kind: p.kind == .event ? .event : .block,
                               title: p.title,
                               scheduledDate: p.date ?? .today(),
                               startTime: p.allDay ? nil : (p.timeString ?? "09:00"),
-                              durationMin: p.allDay ? nil : 60,
-                              allDay: p.allDay)
+                              durationMin: p.allDay ? nil : (p.durationMin ?? 60),
+                              allDay: p.allDay,
+                              reminderOffsetMin: p.reminderMin,
+                              rrule: p.recur, seriesStart: p.recur != nil ? (p.date ?? .today()) : nil)
             item.location = p.location
             plan.save(item)
             toast.show("\(p.kind == .event ? "Event" : "Block") saved")
         case .expense, .income:
             guard let amt = p.amountMinor, amt > 0 else { return }
-            let t = TDTransaction(id: UUID().uuidString,
-                                  type: p.kind == .income ? .income : .expense,
-                                  amountMinor: amt, date: p.date ?? .today(),
-                                  categoryID: TDDemo.ns + ".cat.uncategorised",
-                                  accountID: money.defaultAccount?.id ?? "",
-                                  payee: p.title)
-            _ = money.add(t)
-            toast.show("\(p.kind == .income ? "Income" : "Expense") saved",
-                       undo: { _ = money.delete(id: t.id) })
+            let type: TDTxType = p.kind == .income ? .income : .expense
+            if let rule = p.recur {
+                // "netflix R199 monthly" → a real recurring rule + its first
+                // scheduled occurrence; each due date shows in Upcoming →
+                // Mark paid posts the actual txn.
+                money.addRecurring(name: p.title, type: type, amountMinor: amt,
+                                   rrule: rule, seriesStart: p.date ?? .today())
+                toast.show("Recurring \(type == .income ? "income" : "expense") saved")
+            } else {
+                let t = TDTransaction(id: UUID().uuidString, type: type,
+                                      amountMinor: amt, date: p.date ?? .today(),
+                                      categoryID: TDDemo.ns + ".cat.uncategorised",
+                                      accountID: money.defaultAccount?.id ?? "",
+                                      payee: p.title)
+                _ = money.add(t)
+                toast.show("\(p.kind == .income ? "Income" : "Expense") saved",
+                           undo: { _ = money.delete(id: t.id) })
+            }
         default: return
         }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        close()
     }
 }

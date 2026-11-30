@@ -58,7 +58,64 @@ final class MoneyRepository {
 
     // MARK: load
 
+    // MARK: recurring
+
+    /// Expand each active recurring_rule into scheduled_txn rows across the
+    /// window [seriesStart, today+35]. INSERT OR IGNORE on (rule_id,
+    /// occurrence_date) makes re-runs idempotent. Called on every load so
+    /// Upcoming is always materialized fresh.
+    private func materializeRecurrences(today: TLocalDate) {
+        struct Rule { let id, name, type, rrule: String; let amount: Int64
+                      let cat: String?; let acct: String; let start: TLocalDate }
+        let rules: [Rule] = (try? db.read { d in
+            try Row.fetchAll(d, sql: "SELECT * FROM recurring_rule WHERE deleted_at IS NULL AND paused = 0")
+                .compactMap { r -> Rule? in
+                    guard let s = TLocalDate(iso: r["series_start"]) else { return nil }
+                    return Rule(id: r["id"], name: r["name"], type: r["type"],
+                                rrule: r["rrule"], amount: r["amount_minor"],
+                                cat: r["category_id"], acct: r["account_id"], start: s)
+                }
+        }) ?? []
+        guard !rules.isEmpty else { return }
+        try? db.write { d in
+            for r in rules {
+                var date = r.start
+                let end = today.addDays(35)
+                var guard_ = 0
+                while date <= end && guard_ < 800 {
+                    if TDRecurrence.occursOn(rrule: r.rrule, seriesStart: r.start, date: date) {
+                        try d.execute(sql: """
+                            INSERT OR IGNORE INTO scheduled_txn
+                                (id, created_at, updated_at, rule_id, occurrence_date, due_date, status, dirty)
+                            VALUES (?, ?, ?, ?, ?, ?, 'due', 1)
+                            """, arguments: [UUID().uuidString, TandemDatabase.now(),
+                                             TandemDatabase.now(), r.id, date.iso, date.iso])
+                    }
+                    date = date.addDays(1); guard_ += 1
+                }
+            }
+        }
+    }
+
+    /// Create a recurring rule from capture ("netflix R199 monthly") and
+    /// immediately materialize its occurrences into Upcoming.
+    func addRecurringRule(id: String, name: String, type: TDTxType, amountMinor: Int64,
+                          categoryID: String?, accountID: String,
+                          rrule: String, seriesStart: TLocalDate) {
+        try? db.write { d in
+            try d.execute(sql: """
+                INSERT INTO recurring_rule (id, created_at, updated_at, name, type, amount_minor,
+                                            category_id, account_id, payee, rrule, series_start, autopost, paused, dirty)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1)
+                """, arguments: [id, TandemDatabase.now(), TandemDatabase.now(), name,
+                                 type.rawValue, amountMinor, categoryID, accountID,
+                                 name, rrule, seriesStart.iso])
+        }
+        materializeRecurrences(today: .today())
+    }
+
     func load() -> TDDemoData {
+        materializeRecurrences(today: .today())
         var d = TDDemoData()
         d.accounts = (try? db.read { db in
             try Row.fetchAll(db, sql: "SELECT * FROM account WHERE deleted_at IS NULL ORDER BY sort_order")
@@ -79,7 +136,7 @@ final class MoneyRepository {
         }) ?? []
         d.upcoming = (try? db.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT s.*, r.name AS rule_name, r.amount_minor, r.category_id, r.account_id
+                SELECT s.*, r.name AS rule_name, r.amount_minor, r.category_id, r.account_id, r.type AS rule_type
                 FROM scheduled_txn s JOIN recurring_rule r ON r.id = s.rule_id
                 WHERE s.deleted_at IS NULL AND s.status = 'due' ORDER BY s.due_date
                 """).compactMap(scheduledFrom)
@@ -150,9 +207,10 @@ final class MoneyRepository {
 
     private func scheduledFrom(_ r: Row) -> TDUpcoming? {
         guard let due = TLocalDate(iso: r["due_date"]) else { return nil }
+        let t: TDTxType = (r["rule_type"] as String?) == "income" ? .income : .expense
         return TDUpcoming(id: r["id"], name: r["rule_name"], date: due,
                           amountMinor: r["amount_minor"], categoryID: r["category_id"],
-                          accountID: r["account_id"])
+                          accountID: r["account_id"], type: t)
     }
 
     // MARK: inserts (called inside a write transaction)

@@ -52,7 +52,10 @@ import TandemCore
             guard i.status == "open" else { return false }
             if i.scheduledDate == date { return true }
             if let r = i.rrule, i.scheduledDate != nil,
-               TDRecurrence.occursOn(rrule: r, seriesStart: i.seriesStart, date: date) { return true }
+               TDRecurrence.occursOn(rrule: r, seriesStart: i.seriesStart, date: date) {
+                // a spawned occurrence row owns this date — don't double-render
+                return !items.contains { $0.seriesID == i.id && $0.occurrenceDate == date }
+            }
             return false
         }.sorted { ($0.startTime ?? "99") < ($1.startTime ?? "99") }
     }
@@ -110,9 +113,21 @@ import TandemCore
         repo?.saveItem(item)
     }
 
-    func complete(_ item: TDItem) {
-        var i = item; i.status = "done"
-        save(i)
+    func complete(_ item: TDItem, on date: TLocalDate = .today()) {
+        if item.rrule != nil {
+            // Completing a recurring item spawns a done occurrence for that
+            // date — the parent series stays open and recurs onward.
+            var child = item
+            child.id = UUID().uuidString
+            child.status = "done"
+            child.rrule = nil; child.seriesStart = nil
+            child.seriesID = item.id; child.occurrenceDate = date
+            child.scheduledDate = date; child.dueDate = nil
+            save(child)
+        } else {
+            var i = item; i.status = "done"
+            save(i)
+        }
         #if canImport(UIKit)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         #endif

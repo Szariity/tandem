@@ -234,6 +234,34 @@ final class TrainRepository {
         }
     }
 
+    /// Actuals from the exercise's most recent completed session — "Last: 12, 12, 10".
+    func lastSets(exerciseID: String) -> [Int] {
+        guard let seID: String = try? db.read({ d in
+            try String.fetchOne(d, sql: """
+                SELECT se.id FROM session_exercise se
+                JOIN workout_session ws ON ws.id = se.session_id
+                WHERE se.exercise_id = ? AND ws.status = 'completed'
+                ORDER BY ws.date DESC, ws.started_at DESC LIMIT 1
+                """, arguments: [exerciseID])
+        }) else { return [] }
+        return (try? db.read { d in
+            try Int.fetchAll(d, sql: "SELECT actual FROM set_log WHERE session_exercise_id = ? ORDER BY set_idx",
+                             arguments: [seID])
+        }) ?? []
+    }
+
+    /// Best actual ever logged for this exercise in a completed session (PR check).
+    func bestSet(exerciseID: String) -> Int? {
+        try? db.read { d in
+            try Int.fetchOne(d, sql: """
+                SELECT MAX(sl.actual) FROM set_log sl
+                JOIN session_exercise se ON se.id = sl.session_exercise_id
+                JOIN workout_session ws ON ws.id = se.session_id
+                WHERE se.exercise_id = ? AND ws.status = 'completed'
+                """, arguments: [exerciseID])
+        }
+    }
+
     struct SessionRow { let id, title, source: String; let date: TLocalDate; let minutes: Int; let status: String }
 
     func recentSessions(_ limit: Int = 5) -> [SessionRow] {

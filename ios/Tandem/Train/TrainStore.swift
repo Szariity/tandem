@@ -97,6 +97,12 @@ import TandemCore
         var decision: TDDecision? = nil
         var proposed: TDLadderState? = nil   // engine's suggested next state — committed on Save
         var declined = false
+        /// "Last: 12, 12, 10" — actuals from this exercise's previous session.
+        var lastHint: String? = nil
+        /// Warm-up guidance for heavier rep work — display only, not a logged set.
+        var warmupTarget: Int? = nil
+        /// Best actual ever logged before this session — for live PR flags.
+        var bestEver: Int? = nil
     }
 
     struct LiveSession {
@@ -121,22 +127,38 @@ import TandemCore
 
     func start(title: String, source: String, templateID: String?, slots: [GymEngine.Slot]) {
         session = LiveSession(title: title, source: source, templateID: templateID,
-                              exercises: slots.map {
-            LiveExercise(ladder: $0.ladder, exercise: $0.exercise, originalRung: $0.exercise.rung,
-                         setsPlanned: $0.sets, target: $0.target, restSec: $0.restSec)
+                              exercises: slots.map { slot in
+            var ex = LiveExercise(ladder: slot.ladder, exercise: slot.exercise, originalRung: slot.exercise.rung,
+                                  setsPlanned: slot.sets, target: slot.target, restSec: slot.restSec)
+            // progressive-overload memory: what you did last time + your all-time
+            // best, so today's target has context; heavier rep work gets a warm-up hint.
+            let last = repo?.lastSets(exerciseID: slot.exercise.id) ?? []
+            if !last.isEmpty {
+                ex.lastHint = "Last: " + last.map(String.init).joined(separator: ", ")
+            }
+            if !slot.exercise.isHold && slot.target >= 8 {
+                ex.warmupTarget = max(4, slot.target / 2)
+            }
+            ex.bestEver = repo?.bestSet(exerciseID: slot.exercise.id)
+            return ex
         })
         persist(status: "in_progress")
     }
 
-    func logSet(_ actual: Int) {
-        guard var s = session, s.idx < s.exercises.count else { return }
+    /// Log a set — returns true when it's a new all-time best (≥ target AND > bestEver).
+    @discardableResult
+    func logSet(_ actual: Int) -> Bool {
+        guard var s = session, s.idx < s.exercises.count else { return false }
         var ex = s.exercises[s.idx]
         ex.actuals.append(actual)
+        let isPR = actual >= ex.target && (ex.bestEver.map { actual > $0 } ?? true)
+        if isPR { ex.bestEver = actual }
         s.exercises[s.idx] = ex
         session = s
         repo?.logSet(id: UUID().uuidString, sessionExerciseID: ex.id,
                      setIdx: ex.actuals.count - 1, target: ex.target, actual: actual,
                      doneAt: Int64(Date().timeIntervalSince1970))
+        return isPR
     }
 
     /// Mid-exercise rung swap (§4.2.5) — applies to remaining sets.

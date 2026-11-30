@@ -119,6 +119,10 @@ struct ReceiptScan {
         pattern: #"(?i)subtotal|change|tender|\bcash\b|visa|master|amex|eft|rounding|discount|loyalty|points|vat|tax|tip\b|paid|card\b|auth|approval|ref\b"#)
     private static let dateRe = try! NSRegularExpression(
         pattern: #"\b\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b"#)
+    // "13 Dec 2024" / "Dec 13, 2024" / "13 December 24" — receipts print
+    // month names as often as numeric dates.
+    private static let monthNameRe = try! NSRegularExpression(
+        pattern: #"(?i)\b(?:([0-3]?\d)(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)|(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+([0-3]?\d)(?:st|nd|rd|th)?)\s*,?\s*(\d{2,4})\b"#)
 
     /// digits-only → /100 decimal (last two digits are cents)
     private static func amountValue(_ s: Substring) -> Double? {
@@ -156,6 +160,21 @@ struct ReceiptScan {
                let r = Range(m.range, in: l) {
                 out.date = parseDate(String(l[r]))
             }
+            if out.date == nil,
+               let m = monthNameRe.firstMatch(in: l, range: range) {
+                func grp(_ n: Int) -> String? {
+                    Range(m.range(at: n), in: l).map { String(l[$0]) }
+                }
+                // groups 1+2 = "13 Dec", groups 3+4 = "Dec 13", group 5 = year
+                if let y = grp(5),
+                   let dayS = grp(1) ?? grp(4), let monS = grp(2) ?? grp(3),
+                   let day = Int(dayS), let year = Int(y),
+                   let mo = Self.monthNumber(monS) {
+                    var c = DateComponents(); c.day = day; c.month = mo
+                    c.year = year < 100 ? 2000 + year : year
+                    out.date = Calendar.current.date(from: c)
+                }
+            }
         }
         if keywordHit > 0 {
             out.amountMinor = Int64((keywordHit * 100).rounded())
@@ -165,6 +184,16 @@ struct ReceiptScan {
             out.confidence = 1
         }
         return out
+    }
+
+    private static func monthNumber(_ s: String) -> Int? {
+        switch String(s.prefix(3)).lowercased() {
+        case "jan": return 1; case "feb": return 2; case "mar": return 3
+        case "apr": return 4; case "may": return 5; case "jun": return 6
+        case "jul": return 7; case "aug": return 8; case "sep": return 9
+        case "oct": return 10; case "nov": return 11; case "dec": return 12
+        default: return nil
+        }
     }
 
     private static func parseDate(_ s: String) -> Date? {

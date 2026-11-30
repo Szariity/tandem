@@ -80,9 +80,11 @@ public struct TDUpcoming: Equatable, Identifiable {
     public var amountMinor: Int64
     public var categoryID: String?
     public var accountID: String
+    public var type: TDTxType
 
-    public init(id: String, name: String, date: TLocalDate, amountMinor: Int64, categoryID: String? = nil, accountID: String) {
+    public init(id: String, name: String, date: TLocalDate, amountMinor: Int64, categoryID: String? = nil, accountID: String, type: TDTxType = .expense) {
         self.id = id; self.name = name; self.date = date
         self.amountMinor = amountMinor; self.categoryID = categoryID; self.accountID = accountID
+        self.type = type
     }
 }

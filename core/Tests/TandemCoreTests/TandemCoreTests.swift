@@ -182,4 +182,78 @@ final class TandemCoreTests: XCTestCase {
         XCTAssertEqual(p.kind, .task)
         XCTAssertFalse(p.allDay)
     }
+
+    func testCaptureDurationsReminders() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        // ranges — "1 to 3" prefers PM like "at N"; explicit am/pm wins
+        var p = TDCapture.parse("lunch 1 to 3", preferred: .auto, today: today)
+        XCTAssertEqual(p.minutes, 13 * 60); XCTAssertEqual(p.durationMin, 120)
+        p = TDCapture.parse("meeting 12:30 to 14:00", preferred: .auto, today: today)
+        XCTAssertEqual(p.minutes, 12 * 60 + 30); XCTAssertEqual(p.durationMin, 90)
+        p = TDCapture.parse("gym 5 to 6pm", preferred: .auto, today: today)
+        XCTAssertEqual(p.minutes, 17 * 60); XCTAssertEqual(p.durationMin, 60)
+        // durations — "for" phrases and bare units
+        p = TDCapture.parse("gym for 2 hours tomorrow", preferred: .auto, today: today)
+        XCTAssertEqual(p.durationMin, 120)
+        p = TDCapture.parse("run 45min", preferred: .auto, today: today)
+        XCTAssertEqual(p.durationMin, 45)
+        // reminders — minutes before the anchor
+        p = TDCapture.parse("call plumber at 5 remind me 30 minutes before",
+                            preferred: .auto, today: today, nowMinutes: 8 * 60)
+        XCTAssertEqual(p.reminderMin, 30); XCTAssertEqual(p.minutes, 17 * 60)
+        p = TDCapture.parse("flight friday remind me a day before", preferred: .auto, today: today)
+        XCTAssertEqual(p.reminderMin, 1440)
+    }
+
+    func testCapturePastAndRelativeDates() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        // money context → "the 20th" is the PAST 20th
+        var p = TDCapture.parse("lunch R45 on the 20th", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 20))
+        // planning context → next month
+        p = TDCapture.parse("party on the 20th", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 12, day: 20))
+        p = TDCapture.parse("lunch last friday", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 20))
+        p = TDCapture.parse("lunch 3 days ago", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 23))
+        p = TDCapture.parse("camping next weekend", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 12, day: 5))
+        p = TDCapture.parse("picnic this weekend", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 28))
+        p = TDCapture.parse("renew licence end of month", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 30))
+        p = TDCapture.parse("follow up in 2 weeks", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 12, day: 10))
+        p = TDCapture.parse("check in in 3 months", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2027, month: 2, day: 26))
+    }
+
+    func testCaptureRecurrenceAndSplit() {
+        let today = TLocalDate(year: 2026, month: 11, day: 26) // Thursday
+        var p = TDCapture.parse("gym every monday", preferred: .auto, today: today)
+        XCTAssertEqual(p.recur, "FREQ=WEEKLY;BYDAY=MO")
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 11, day: 30))
+        p = TDCapture.parse("bin out every day", preferred: .auto, today: today)
+        XCTAssertEqual(p.recur, "FREQ=DAILY")
+        p = TDCapture.parse("standup weekdays 9am", preferred: .auto, today: today)
+        XCTAssertEqual(p.recur, "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR")
+        p = TDCapture.parse("netflix R199 monthly", preferred: .auto, today: today)
+        XCTAssertEqual(p.recur, "FREQ=MONTHLY"); XCTAssertEqual(p.kind, .expense)
+        p = TDCapture.parse("meds every other day", preferred: .auto, today: today)
+        XCTAssertEqual(p.recur, "FREQ=DAILY;INTERVAL=2")
+        // interval occurrence math
+        XCTAssertTrue(TDRecurrence.occursOn(rrule: "FREQ=WEEKLY;INTERVAL=2",
+                                            seriesStart: TLocalDate(year: 2026, month: 11, day: 30),
+                                            date: TLocalDate(year: 2026, month: 12, day: 14)))
+        XCTAssertFalse(TDRecurrence.occursOn(rrule: "FREQ=WEEKLY;INTERVAL=2",
+                                             seriesStart: TLocalDate(year: 2026, month: 11, day: 30),
+                                             date: TLocalDate(year: 2026, month: 12, day: 7)))
+        XCTAssertTrue(TDRecurrence.occursOn(rrule: "FREQ=YEARLY",
+                                            seriesStart: TLocalDate(year: 2025, month: 12, day: 13),
+                                            date: TLocalDate(year: 2026, month: 12, day: 13)))
+        // multi-item: only when both sides stand alone
+        XCTAssertEqual(TDCapture.split("pay rent and buy milk").count, 2)
+        XCTAssertEqual(TDCapture.split("buy milk and bread and eggs").count, 1)
+    }
 }

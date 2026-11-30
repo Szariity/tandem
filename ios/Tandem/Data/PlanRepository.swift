@@ -121,6 +121,7 @@ final class PlanRepository {
                rrule: r["rrule"],
                seriesStart: (r["series_start"] as String?).flatMap(TLocalDate.init(iso:)),
                seriesID: r["series_id"],
+               occurrenceDate: (r["occurrence_date"] as String?).flatMap(TLocalDate.init(iso:)),
                focusProjectID: r["focus_project_id"], focusTaskID: r["focus_task_id"],
                status: r["status"] ?? "open", sortOrder: r["sort_order"] ?? 0,
                source: r["source"] ?? "manual")
@@ -141,15 +142,15 @@ final class PlanRepository {
             INSERT INTO item (id, created_at, updated_at, kind, title, notes, project_id,
                 important, urgent_override, delegated_to, due_date, scheduled_date, start_time,
                 duration_min, estimate_min, all_day, end_date, location, color, reminder_offset_min,
-                rrule, series_start, series_id, focus_project_id, focus_task_id, status, sort_order, source)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                rrule, series_start, series_id, occurrence_date, focus_project_id, focus_task_id, status, sort_order, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, arguments: [i.id, TandemDatabase.now(), TandemDatabase.now(), i.kind.rawValue,
                              i.title, i.notes, i.projectID, i.important ? 1 : 0,
                              i.urgentOverride.map { $0 ? 1 : 0 }, i.delegatedTo,
                              i.dueDate?.iso, i.scheduledDate?.iso, i.startTime,
                              i.durationMin, i.estimateMin, i.allDay ? 1 : 0, i.endDate?.iso,
                              i.location, i.color, i.reminderOffsetMin, i.rrule, i.seriesStart?.iso,
-                             i.seriesID, i.focusProjectID, i.focusTaskID, i.status,
+                             i.seriesID, i.occurrenceDate?.iso, i.focusProjectID, i.focusTaskID, i.status,
                              i.sortOrder, i.source])
     }
 }
