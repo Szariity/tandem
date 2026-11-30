@@ -237,7 +237,7 @@ public enum TDCapture {
         // keeps its quantity ("remind me 30 minutes before" isn't a 30-min duration).
         if let m = match(#"\bremind(?:er)?(?:\s+me)?(?:\s+(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten))?\s*(minutes?|mins?|hours?|hrs?|hr|days?|weeks?)?\s*(?:before|beforehand|earlier)?\b"#, in: rest) {
             let nS = m.group(1, in: rest)
-            let n = nS.isEmpty ? 0 : (hourOf(nS) ?? 0)
+            let n = nS.isEmpty ? 0 : (nS == "a" || nS == "an" ? 1 : hourOf(nS) ?? 0)
             let unit = m.group(2, in: rest).lowercased()
             let mult: Int = unit.hasPrefix("week") ? 10080 : unit.hasPrefix("day") ? 1440
                 : unit.hasPrefix("h") ? 60 : 1
