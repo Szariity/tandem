@@ -203,7 +203,7 @@ struct CaptureSheet: View {
         if let a = p.amountMinor { out.append(("Amount · " + TDMoney.zar(a), TDC.money)) }
         if let d = p.durationMin { out.append(("Dur · \(d)m", TDC.focus)) }
         if p.recur != nil { out.append(("Repeats", TDC.plan)) }
-        if let rm = p.reminderMin { out.append((rm == 0 ? "Remind me" : "Remind \(rm)m before"), TDC.info) }
+        if let rm = p.reminderMin { out.append(((rm == 0 ? "Remind me" : "Remind \(rm)m before"), TDC.info)) }
         let n = TDCapture.split(text).count
         if n > 1 { out.append(("×\(n) items", TDC.info)) }
         if p.kind == .task && p.date == nil { out.append(("Lands in Inbox", TDC.plan)) }
