@@ -108,8 +108,11 @@ struct TransactionFormView: View {
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(TDC.text)
                         .autocorrectionDisabled()
                         .onChange(of: payee) { _, v in
-                            if type == .expense, let s = TDSuggest.expenseCategory(for: v) {
-                                if categoryID == nil || categoryID == suggested {
+                            if type != .transfer, categoryID == nil || categoryID == suggested {
+                                // learned payee memory beats the keyword guesser
+                                if let learned = store.categoryFor(payee: v) {
+                                    categoryID = learned; suggested = learned
+                                } else if type == .expense, let s = TDSuggest.expenseCategory(for: v) {
                                     categoryID = s; suggested = s
                                 }
                             }

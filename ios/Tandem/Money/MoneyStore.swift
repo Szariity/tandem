@@ -90,6 +90,17 @@ final class MoneyStore {
         return upcoming.filter { $0.date >= today }.sorted { $0.date < $1.date }
     }
 
+    // MARK: payee memory
+
+    /// Learned category for a payee (nil = unknown) — used to prefill capture + forms.
+    func categoryFor(payee: String) -> String? { repo?.payeeCategory(payee) }
+
+    func learnedPayees() -> [(id: String, payee: String, categoryID: String, count: Int)] {
+        repo?.learnedPayees() ?? []
+    }
+
+    func forgetPayee(id: String) { repo?.softDelete("payee_memory", id: id) }
+
     // MARK: mutations (write-through to the repository, then memory)
 
     @discardableResult

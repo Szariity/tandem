@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var packURL: URL? = nil
     @State private var showImporter = false
     @State private var packDB: TandemDatabase? = try? TandemDatabase()
+    @State private var payeeTick = 0   // bump to re-read learnedPayees after a Forget
 
     var body: some View {
         ZStack {
@@ -118,6 +119,36 @@ struct SettingsView: View {
                         }
                         if let e = calSync.lastError {
                             Text(e).font(.system(size: 11)).foregroundStyle(TDC.negative).lineLimit(2)
+                        }
+                    }
+
+                    // What the app learned from your manual categorizing — review
+                    // + forget wrong associations here (last choice wins on write).
+                    settingsCard(title: "Payee memory") {
+                        let learned = { _ = payeeTick; return money.learnedPayees() }()
+                        if learned.isEmpty {
+                            Text("Categorize a transaction once — next time the same payee prefills its category.")
+                                .font(.system(size: 13)).foregroundStyle(TDC.text3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            ForEach(learned.prefix(12), id: \.id) { l in
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(l.payee).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
+                                        Text(money.category(l.categoryID)?.name ?? l.categoryID)
+                                            .font(.system(size: 12)).foregroundStyle(TDC.money)
+                                    }
+                                    Spacer()
+                                    Text("×\(l.count)").font(.system(size: 11)).foregroundStyle(TDC.text3)
+                                    Button { money.forgetPayee(id: l.id); payeeTick += 1 } label: {
+                                        Text("Forget").font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.negative)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            if learned.count > 12 {
+                                Text("…and \(learned.count - 12) more").font(.system(size: 11)).foregroundStyle(TDC.text3)
+                            }
                         }
                     }
 

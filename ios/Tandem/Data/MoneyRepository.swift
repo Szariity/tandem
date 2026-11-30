@@ -144,6 +144,55 @@ final class MoneyRepository {
         return d
     }
 
+    // MARK: payee memory — every manual categorize teaches payee → category.
+    // Last choice wins + a hit count; reviewed/reset from Settings.
+
+    private func normPayee(_ s: String) -> String {
+        s.lowercased().replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Learned category for a payee, nil if unknown.
+    func payeeCategory(_ payee: String) -> String? {
+        let p = normPayee(payee)
+        guard !p.isEmpty else { return nil }
+        return try? db.read { d in
+            try String.fetchOne(d, sql: """
+                SELECT category_id FROM payee_memory
+                WHERE payee = ? AND deleted_at IS NULL
+                ORDER BY last_used DESC LIMIT 1
+                """, arguments: [p])
+        }
+    }
+
+    /// Record a manual categorize (called by every txn write that has a real
+    /// category — uncategorised doesn't count as a choice).
+    func rememberPayee(_ payee: String, categoryID: String?) {
+        let p = normPayee(payee)
+        guard !p.isEmpty, let cat = categoryID, !cat.hasSuffix(".cat.uncategorised") else { return }
+        try? db.write { d in
+            if let row = try Row.fetchOne(d, sql: "SELECT id, count FROM payee_memory WHERE payee = ? AND deleted_at IS NULL", arguments: [p]) {
+                try d.execute(sql: """
+                    UPDATE payee_memory SET category_id = ?, count = ?, last_used = ?, updated_at = ?, dirty = 1
+                    WHERE id = ?
+                    """, arguments: [cat, (row["count"] as Int) + 1,
+                                     Int64(Date().timeIntervalSince1970), TandemDatabase.now(), row["id"] as String])
+            } else {
+                try d.execute(sql: """
+                    INSERT INTO payee_memory (id, created_at, updated_at, payee, category_id, count, last_used, dirty)
+                    VALUES (?, ?, ?, ?, ?, 1, ?, 1)
+                    """, arguments: [UUID().uuidString, TandemDatabase.now(), TandemDatabase.now(),
+                                     p, cat, Int64(Date().timeIntervalSince1970)])
+            }
+        }
+    }
+
+    func learnedPayees() -> [(id: String, payee: String, categoryID: String, count: Int)] {
+        (try? db.read { d in
+            try Row.fetchAll(d, sql: "SELECT id, payee, category_id, count FROM payee_memory WHERE deleted_at IS NULL ORDER BY last_used DESC")
+        })?.map { (id: $0["id"], payee: $0["payee"], categoryID: $0["category_id"], count: $0["count"]) } ?? []
+    }
+
     // MARK: mutations
 
     func saveTxn(_ t: TDTransaction) {
@@ -151,6 +200,7 @@ final class MoneyRepository {
             try d.execute(sql: "DELETE FROM txn WHERE id = ?", arguments: [t.id])
             try insertTxn(t, d)
         }
+        rememberPayee(t.payee, categoryID: t.categoryID)
     }
 
     func softDelete(_ table: String, id: String) {
@@ -174,6 +224,7 @@ final class MoneyRepository {
             try d.execute(sql: "UPDATE scheduled_txn SET status = 'posted', txn_id = ?, updated_at = ?, dirty = 1 WHERE id = ?",
                           arguments: [txn.id, TandemDatabase.now(), up.id])
         }
+        rememberPayee(txn.payee, categoryID: txn.categoryID)
     }
 
     // MARK: row mapping

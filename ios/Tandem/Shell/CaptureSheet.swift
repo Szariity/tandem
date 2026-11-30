@@ -304,7 +304,8 @@ struct CaptureSheet: View {
             } else {
                 let t = TDTransaction(id: UUID().uuidString, type: type,
                                       amountMinor: amt, date: p.date ?? .today(),
-                                      categoryID: TDDemo.ns + ".cat.uncategorised",
+                                      categoryID: money.categoryFor(payee: p.title)
+                                          ?? TDDemo.ns + ".cat.uncategorised",
                                       accountID: money.defaultAccount?.id ?? "",
                                       payee: p.title)
                 _ = money.add(t)
