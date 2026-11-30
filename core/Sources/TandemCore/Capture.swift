@@ -14,6 +14,8 @@ public struct TDCaptureParse: Equatable {
     public var amountMinor: Int64? = nil
     public var isIncome = false
     public var location: String? = nil
+    /// Dated but untimed — "sammy's birthday on 13 december" → all-day event.
+    public var allDay = false
 
     public var timeString: String? {
         guard let m = minutes else { return nil }
@@ -28,11 +30,20 @@ public enum TDCapture {
 
     private static let days: [(String, Int)] = [
         ("mon", 1), ("tue", 2), ("wed", 3), ("thu", 4), ("fri", 5), ("sat", 6), ("sun", 7)]
+    private static let months: [(String, Int)] = [
+        ("jan", 1), ("feb", 2), ("mar", 3), ("apr", 4), ("may", 5), ("jun", 6),
+        ("jul", 7), ("aug", 8), ("sep", 9), ("oct", 10), ("nov", 11), ("dec", 12)]
+    /// Full names first so alternation prefers them; \b after keeps "maybe"/
+    /// "march"→"marathon"-style bleed-outs from misfiring as months.
+    private static let monthPat =
+        #"(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\b"#
     private static let timeWords: [(String, Int)] = [
         ("morning", 9 * 60), ("midday", 12 * 60), ("noon", 12 * 60),
         ("afternoon", 14 * 60), ("evening", 18 * 60), ("tonight", 19 * 60), ("night", 20 * 60)]
     private static let incomeWords = ["salary", "refund", "received", "deposit", "cashback", "paid me", "income"]
     private static let moneyWords = ["paid", "spent", "bought", "cash", "card", "cost", "rand", "bucks"]
+    /// Things that are inherently all-day — birthday, anniversary, a holiday.
+    private static let allDayWords = ["birthday", "anniversary", "holiday", "public holiday"]
     private static let numWords: [(String, Int)] = [
         ("one", 1), ("two", 2), ("three", 3), ("four", 4), ("five", 5), ("six", 6),
         ("seven", 7), ("eight", 8), ("nine", 9), ("ten", 10), ("eleven", 11), ("twelve", 12)]
@@ -76,6 +87,19 @@ public enum TDCapture {
             rest = rest.removing(m.range)
         } else if let m = match(#"\bin\s+(\d{1,3})\s+days?\b"#, in: rest) {
             p.date = today.addDays(Int(m.group(1, in: rest)) ?? 0); rest = rest.removing(m.range)
+        } else if let m = match(#"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"# + monthPat
+                               + #"(?:\s*,?\s*(\d{4}))?\b"#, in: rest) {
+            // "13 December" / "13th of December" / "13 dec 2025" — before the bare
+            // "the 15th" rule, or it'd eat the ordinal and leave "of December".
+            p.date = monthDate(day: m.group(1, in: rest), monthWord: m.group(2, in: rest),
+                               year: m.group(3, in: rest), today: today)
+            rest = rest.removing(m.range)
+        } else if let m = match(#"\b"# + monthPat
+                               + #"\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{4}))?\b"#, in: rest) {
+            // "December 13" / "Dec 13th" / "December 13, 2025"
+            p.date = monthDate(day: m.group(2, in: rest), monthWord: m.group(1, in: rest),
+                               year: m.group(3, in: rest), today: today)
+            rest = rest.removing(m.range)
         } else if let m = match(#"\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b"#, in: rest) {
             if let d = Int(m.group(1, in: rest)) {
                 var y = today.year, mo = today.month
@@ -115,10 +139,20 @@ public enum TDCapture {
             if !loc.isEmpty { p.location = loc; rest = rest.removing(m.range) }
         }
 
-        // kind — explicit chip wins; otherwise amount→money, time→event, else task
+        // all-day — dated + untimed. In auto mode a keyword AND a date must both be
+        // present ("buy birthday gift" has no date → stays a task); an explicit
+        // Event chip with no clock time is all-day outright.
+        if p.minutes == nil,
+           (preferred == .event || (p.date != nil && hasWord(allDayWords, in: lower))) {
+            p.allDay = true
+        }
+
+        // kind — explicit chip wins; otherwise amount→money, time→event,
+        // all-day→event, else task
         p.kind = preferred == .auto
             ? (p.amountMinor != nil ? (p.isIncome ? .income : .expense)
-               : p.minutes != nil ? .event : .task)
+               : p.minutes != nil ? .event
+               : p.allDay ? .event : .task)
             : preferred
         if p.kind == .income { p.isIncome = true }
 
@@ -169,6 +203,21 @@ public enum TDCapture {
 
     private static func dayNumber(_ abbr: String) -> Int {
         days.first(where: { abbr.lowercased().hasPrefix($0.0) })?.1 ?? 1
+    }
+
+    /// "13 December" / "December 13" — no year → the next occurrence (so "dec 2"
+    /// said in January lands this year, but "dec 2" said on Dec 30 means next year).
+    private static func monthDate(day: String, monthWord: String, year: String,
+                                  today: TLocalDate) -> TLocalDate? {
+        guard let d = Int(day),
+              let mo = months.first(where: { monthWord.lowercased().hasPrefix($0.0) })?.1
+        else { return nil }
+        func build(_ y: Int) -> TLocalDate {
+            TLocalDate(year: y, month: mo, day: min(d, TYearMonth(year: y, month: mo).daysInMonth()))
+        }
+        if let y = Int(year), !year.isEmpty { return build(y) }
+        let thisYear = build(today.year)
+        return thisYear < today ? build(today.year + 1) : thisYear
     }
 
     /// Mon=1…Sun=7. Plain weekday → the coming occurrence (same-day = today);

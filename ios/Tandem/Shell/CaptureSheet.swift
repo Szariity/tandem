@@ -198,6 +198,7 @@ struct CaptureSheet: View {
             out.append(("Date · " + (d == .today() ? "Today" : d.shortLabel()), TDC.plan))
         }
         if let m = p.minutes { out.append(("Time · " + TDTime.h12(mins: m), TDC.focus)) }
+        else if p.allDay { out.append(("All day", TDC.violet)) }
         if let loc = p.location { out.append(("Place · " + loc, TDC.violet)) }
         if let a = p.amountMinor { out.append(("Amount · " + TDMoney.zar(a), TDC.money)) }
         if p.kind == .task && p.date == nil { out.append(("Lands in Inbox", TDC.plan)) }
@@ -207,7 +208,7 @@ struct CaptureSheet: View {
     private func subtitle(_ p: TDCaptureParse) -> String {
         switch p.kind {
         case .task: return "Task · \(p.date.map { $0 == .today() ? "today" : $0.shortLabel() } ?? "inbox")"
-        case .event: return "Event · \((p.date ?? .today()).shortLabel())\(p.timeString.map { " · " + TDTime.h12($0) } ?? "")"
+        case .event: return "Event · \((p.date ?? .today()).shortLabel())\(p.allDay ? " · all day" : p.timeString.map { " · " + TDTime.h12($0) } ?? "")"
         case .block: return "Time block · \((p.date ?? .today()).shortLabel())"
         case .expense: return "Expense · today"
         case .income: return "Income · today"
@@ -254,8 +255,9 @@ struct CaptureSheet: View {
             var item = TDItem(id: UUID().uuidString, kind: p.kind == .event ? .event : .block,
                               title: p.title,
                               scheduledDate: p.date ?? .today(),
-                              startTime: p.timeString ?? "09:00",
-                              durationMin: 60)
+                              startTime: p.allDay ? nil : (p.timeString ?? "09:00"),
+                              durationMin: p.allDay ? nil : 60,
+                              allDay: p.allDay)
             item.location = p.location
             plan.save(item)
             toast.show("\(p.kind == .event ? "Event" : "Block") saved")

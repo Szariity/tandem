@@ -70,15 +70,29 @@ struct PlanTimeline: View {
         ScrollViewReader { proxy in
             ScrollView {
                 let allDay = ext.filter { $0.allDay }
-                if !allDay.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(allDay) { e in
-                            Label(e.title, systemImage: "calendar")
-                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.text2)
-                                .lineLimit(1)
-                                .padding(.horizontal, 9).padding(.vertical, 5)
-                                .background(TDC.surfaceFill, in: Capsule())
-                                .overlay(Capsule().stroke(TDC.hairline, lineWidth: 1))
+                let allDayItems = dayItems.filter { $0.allDay }
+                if !allDay.isEmpty || !allDayItems.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(allDay) { e in
+                                Label(e.title, systemImage: "calendar")
+                                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.text2)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 9).padding(.vertical, 5)
+                                    .background(TDC.surfaceFill, in: Capsule())
+                                    .overlay(Capsule().stroke(TDC.hairline, lineWidth: 1))
+                            }
+                            ForEach(allDayItems) { i in
+                                Button { openForm(ItemFormRequest(editing: i)) } label: {
+                                    Label(i.title, systemImage: "star.fill")
+                                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.violet)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 9).padding(.vertical, 5)
+                                        .background(TDC.violet.opacity(0.14), in: Capsule())
+                                        .overlay(Capsule().stroke(TDC.violet.opacity(0.4), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                     .padding(.leading, gutter + 10).padding(.bottom, 4)

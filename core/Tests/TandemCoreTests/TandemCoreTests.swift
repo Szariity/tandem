@@ -149,4 +149,37 @@ final class TandemCoreTests: XCTestCase {
         XCTAssertEqual(p.date, today.addDays(1))
         XCTAssertEqual(p.minutes, 13 * 60)
     }
+
+    func testCaptureMonthNamesAndAllDay() {
+        let today = TLocalDate(year: 2026, month: 11, day: 29)
+        // "sammy's birthday on the 13th of december" → all-day event, Dec 13
+        var p = TDCapture.parse("sammy's birthday on the 13th of december",
+                                preferred: .auto, today: today)
+        XCTAssertEqual(p.kind, .event)
+        XCTAssertTrue(p.allDay)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 12, day: 13))
+        XCTAssertEqual(p.title, "Sammy's birthday")
+        // "december 13" / "13 dec" — month-first and day-first both work
+        p = TDCapture.parse("sammy's birthday lunch on december 13 at 5 at spur",
+                            preferred: .auto, today: today, nowMinutes: 10 * 60)
+        XCTAssertEqual(p.kind, .event)
+        XCTAssertFalse(p.allDay)
+        XCTAssertEqual(p.date, TLocalDate(year: 2026, month: 12, day: 13))
+        XCTAssertEqual(p.minutes, 17 * 60)
+        XCTAssertEqual(p.location, "spur")
+        // a past month rolls to next year
+        p = TDCapture.parse("party on 10 january", preferred: .auto,
+                            today: TLocalDate(year: 2026, month: 12, day: 30))
+        XCTAssertEqual(p.date, TLocalDate(year: 2027, month: 1, day: 10))
+        // explicit year honored
+        p = TDCapture.parse("anniversary on 5 june 2030", preferred: .auto, today: today)
+        XCTAssertEqual(p.date, TLocalDate(year: 2030, month: 6, day: 5))
+        // date + no time + Event chip → all-day even without a keyword
+        p = TDCapture.parse("conference friday", preferred: .event, today: today)
+        XCTAssertTrue(p.allDay)
+        // "buy birthday gift" with no date stays a plain task
+        p = TDCapture.parse("buy birthday gift for sammy", preferred: .auto, today: today)
+        XCTAssertEqual(p.kind, .task)
+        XCTAssertFalse(p.allDay)
+    }
 }
