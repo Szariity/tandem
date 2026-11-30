@@ -56,8 +56,10 @@ public enum TDCapture {
         var rest = " " + raw.trimmingCharacters(in: .whitespaces) + " "
         let lower = rest.lowercased()
 
-        // amount — R-prefixed first, then +amount (income), then decimals, then bare ints
-        if let m = match(#"R\s?(\d[\d ]*(?:[.,]\d{1,2})?)"#, in: rest) {
+        // amount — R-prefixed first, then +amount (income), then decimals, then bare ints.
+        // The lookbehind stops case-insensitive 'r' inside words ("december 13" →
+        // 'r' + " 13" was being eaten as a R13 amount).
+        if let m = match(#"(?<![A-Za-z])R\s?(\d[\d ]*(?:[.,]\d{1,2})?)"#, in: rest) {
             p.amountMinor = parseAmount(m.group(1, in: rest)); rest = rest.removing(m.range)
         } else if let m = match(#"\+\s?(\d+(?:[.,]\d{1,2})?)"#, in: rest) {
             p.amountMinor = parseAmount(m.group(1, in: rest)); p.isIncome = true
