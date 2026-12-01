@@ -369,7 +369,7 @@ struct TDGroup<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             MicroLabel(text: title).padding(.leading, 4)
-            VStack(spacing: 0) { content() }
+            VStack(spacing: 0) { content }
                 .background(TDC.surfaceFill.opacity(0.45),
                             in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
