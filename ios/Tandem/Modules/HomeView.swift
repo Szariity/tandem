@@ -84,7 +84,7 @@ struct HomeView: View {
             }
             .animation(.spring(duration: 0.3), value: arranging)
             .onChange(of: arranging) { _, on in
-                if !on { dragging = nil; dragLift = .zero }
+                if !on { dragging = nil; dragLift = .zero; dropIndex = nil }
             }
         }
         .sheet(isPresented: $showTriage) { LaterTriageView() }
@@ -121,6 +121,7 @@ struct HomeView: View {
     @State private var arranging = false
     @State private var dragging: String? = nil
     @State private var dragLift: CGSize = .zero
+    @State private var dropIndex: Int? = nil
     @State private var frames: [String: CGRect] = [:]
 
     private struct CardFrameKey: PreferenceKey {
@@ -139,7 +140,13 @@ struct HomeView: View {
                     Color.clear.preference(key: CardFrameKey.self,
                                            value: [id: g.frame(in: .named("homeCards"))])
                 })
-            .offset(dragging == id ? dragLift : .zero)
+            .overlay(
+                // iPad 2-col: no slide-aside, so outline the slot it'll land in
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(TDC.brand1, lineWidth: 2)
+                    .opacity(sizeClass == .regular && dragging != nil && dragging != id
+                             && dropIndex == visibleCards.firstIndex(of: id) ? 1 : 0))
+            .offset(cardOffset(id))
             .scaleEffect(dragging == id ? 1.035 : 1)
             .shadow(color: .black.opacity(dragging == id ? 0.22 : 0), radius: 18, y: 8)
             .zIndex(dragging == id ? 2 : 0)
@@ -158,47 +165,66 @@ struct HomeView: View {
             }
     }
 
-    /// Plain drag — only armed while arranging, so it owns the touch outright.
+    /// The real order never changes mid-drag (that fed back into the hit-test and
+    /// made cards ping-pong). Dragged card = pure finger translation; the others
+    /// slide aside by offsets to open the gap; order commits once, on release.
     private func cardGesture(_ id: String) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named("homeCards"))
             .onChanged { d in
-                if dragging != id { dragging = id; dragLift = .zero; TDHaptics.thunk() }
+                if dragging != id {
+                    dragging = id; dropIndex = visibleCards.firstIndex(of: id); TDHaptics.thunk()
+                }
                 dragLift = d.translation
-                if let target = nearestCard(to: d.location, excluding: id) {
-                    liveMove(id, onto: target)
+                if let t = targetIndex(for: id), t != dropIndex {
+                    withAnimation(.spring(duration: 0.25)) { dropIndex = t }
+                    TDHaptics.tick()
                 }
             }
-            .onEnded { _ in
-                dragging = nil
-                dragLift = .zero
+            .onEnded { _ in commitDrop(id) }
+    }
+
+    /// Where the dragged card would land. Frames are stable during the drag
+    /// (offsets don't affect layout), so this can't oscillate.
+    private func targetIndex(for id: String) -> Int? {
+        guard let start = frames[id] else { return nil }
+        let center = CGPoint(x: start.midX + dragLift.width, y: start.midY + dragLift.height)
+        let vis = visibleCards
+        if sizeClass == .regular {
+            return vis.indices.min { a, b in
+                let fa = frames[vis[a]] ?? .zero, fb = frames[vis[b]] ?? .zero
+                return hypot(fa.midX - center.x, fa.midY - center.y)
+                     < hypot(fb.midX - center.x, fb.midY - center.y)
             }
+        }
+        // single column: insertion index = how many other cards sit above the center
+        return vis.filter { $0 != id && (frames[$0]?.midY ?? 0) < center.y }.count
     }
 
-    /// Nearest card center to the touch point — works for 1-col and 2-col layouts.
-    private func nearestCard(to p: CGPoint, excluding: String) -> String? {
-        frames.filter { $0.key != excluding }
-            .min { hypot($0.value.midX - p.x, $0.value.midY - p.y)
-                 < hypot($1.value.midX - p.x, $1.value.midY - p.y) }
-            .map(\.key)
+    private func cardOffset(_ id: String) -> CGSize {
+        guard let drag = dragging else { return .zero }
+        if id == drag { return dragLift }
+        guard sizeClass != .regular, let t = dropIndex else { return .zero }
+        let vis = visibleCards
+        guard let f = vis.firstIndex(of: drag), let i = vis.firstIndex(of: id) else { return .zero }
+        let gap = (frames[drag]?.height ?? 0) + 14
+        if f < t && i > f && i <= t { return CGSize(width: 0, height: -gap) }
+        if t < f && i >= t && i < f { return CGSize(width: 0, height: gap) }
+        return .zero
     }
 
-    /// Swap dragged into target's slot live; compensate the lift offset so the card
-    /// stays under the finger when its slot shifts beneath it.
-    private func liveMove(_ dragged: String, onto target: String) {
+    /// Commit order + clear offsets in one animated transaction: the dragged card
+    /// springs from under the finger into its slot, the others stay visually put.
+    private func commitDrop(_ id: String) {
         var vis = visibleCards
-        guard let f = vis.firstIndex(of: dragged), let t = vis.firstIndex(of: target), f != t else { return }
-        var delta: CGFloat = 0
-        if sizeClass != .regular || f % 2 == t % 2 {   // same column (or phone single col)
-            let range = f < t ? (f + 1)...t : t...(f - 1)
-            for i in range { delta += (frames[vis[i]]?.height ?? 0) + 14 }
+        if let f = vis.firstIndex(of: id), let t = dropIndex, f != t {
+            let el = vis.remove(at: f)
+            vis.insert(el, at: min(t, vis.count))
         }
-        let el = vis.remove(at: f)
-        vis.insert(el, at: t)
         let hidden = cardIDs.filter { !vis.contains($0) }
-        withAnimation(.spring(duration: 0.25)) {
+        withAnimation(.spring(duration: 0.3)) {
             homeOrder = (vis + hidden).joined(separator: ",")
+            dragging = nil; dragLift = .zero; dropIndex = nil
         }
-        dragLift.height += (f < t ? -delta : delta)
     }
 
     // MARK: glance strip — the whole day in one line of chips
