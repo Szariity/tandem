@@ -109,8 +109,13 @@ struct PlanRootView: View {
                     PlanTodayView(openForm: openForm, organiseFooter: organiseFooter)
                 }
             }
+            // NavigationStack paints an opaque container — re-add the ambient
+            // inside it or the module hue is covered (root + pushed pages).
+            .background(TDAmbient(module: .plan))
             .navigationDestination(for: PlanSub.self) { s in
-                dest(s).navigationTitle(s.rawValue)
+                dest(s)
+                    .background(TDAmbient(module: .plan))
+                    .navigationTitle(s.rawValue)
             }
             .toolbar(.hidden, for: .navigationBar)
         }

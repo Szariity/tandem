@@ -88,8 +88,12 @@ struct MoneyRootView: View {
                     store.dayFilter = day
                     path.append(.transactions)
                 })
+            // NavigationStack's opaque container covers the ambient — re-add inside
+            .background(TDAmbient(module: .money))
             .navigationDestination(for: MoneySub.self) { s in
-                dest(s).navigationTitle(s == .more ? "Recurring" : s.rawValue)
+                dest(s)
+                    .background(TDAmbient(module: .money))
+                    .navigationTitle(s == .more ? "Recurring" : s.rawValue)
             }
             .toolbar(.hidden, for: .navigationBar)
         }

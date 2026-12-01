@@ -64,8 +64,11 @@ struct TrainRootView: View {
     private var compactBody: some View {
         NavigationStack(path: $path) {
             TrainTodayView(startPlayer: { showPlayer = true }, onDrill: { path.append($0) })
+            .background(TDAmbient(module: .train))
             .navigationDestination(for: TrainSub.self) { s in
-                dest(s).navigationTitle(s.rawValue)
+                dest(s)
+                    .background(TDAmbient(module: .train))
+                    .navigationTitle(s.rawValue)
             }
             .toolbar(.hidden, for: .navigationBar)
         }

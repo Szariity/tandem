@@ -12,7 +12,7 @@ struct TDAmbient: View {
         let (g1, g2) = module.glow
         let dark = scheme == .dark
         // compact: modules get a clear-but-subtle hue, Home's brand glow eases off
-        let boost: Double = sizeClass == .compact ? (module == .home ? 0.85 : 1.8) : 1.0
+        let boost: Double = sizeClass == .compact ? (module == .home ? 0.9 : 1.35) : 1.0
         ZStack {
             TDC.bg
             RadialGradient(colors: [g1.opacity(min(0.6, (dark ? 0.46 : 0.26) * boost)), .clear],
