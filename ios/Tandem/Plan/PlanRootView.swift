@@ -17,14 +17,34 @@ struct ItemFormRequest: Identifiable {
     var title: String? = nil          // capture prefill
 }
 
-/// Plan module root: sub-nav (with the one "+ New" button) + the active sub-view.
+/// Plan module root: iPad keeps the chip sub-nav; phone drills down from a
+/// Today root (Day/Month toggle inline, Matrix/To Sort/Projects as rows).
 struct PlanRootView: View {
     @Environment(PlanStore.self) private var store
     @Environment(NavBus.self) private var navBus
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var sub: PlanSub = .today
     @State private var form: ItemFormRequest?
+    @State private var monthMode = false
+    @State private var path: [PlanSub] = []
 
     var body: some View {
+        Group {
+            if sizeClass == .regular { regularBody } else { compactBody }
+        }
+        .sheet(item: $form) { req in
+            ItemFormView(request: req) { item in
+                store.save(item)
+            }
+        }
+        .onAppear { consumeLink() }
+        .onChange(of: navBus.links[.plan] ?? "") { consumeLink() }
+        .onChange(of: navBus.popTick) { if sizeClass == .compact { path = [] } }
+    }
+
+    // MARK: iPad — unchanged chip sub-nav
+
+    private var regularBody: some View {
         VStack(spacing: 0) {
             // Chips get the whole row — adding lives in the nav-bar + and each view's
             // own contextual + (tray, quadrant cells, month divider).
@@ -40,30 +60,80 @@ struct PlanRootView: View {
                 .padding(.horizontal, 16).padding(.vertical, 10)
             }
 
-            Group {
-                switch sub {
-                case .today:    PlanTodayView(openForm: openForm)
-                case .matrix:   PlanMatrixView(openForm: openForm)
-                case .inbox:    PlanInboxView(openForm: openForm)
-                case .calendar: PlanCalendarView(openForm: openForm)
-                case .projects: PlanProjectsView(openForm: openForm)
-                }
-            }
+            dest(sub)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .sheet(item: $form) { req in
-            ItemFormView(request: req) { item in
-                store.save(item)
+    }
+
+    // MARK: phone — Today root + drill rows
+
+    private var monthSeg: Binding<String> {
+        Binding(get: { monthMode ? "Month" : "Day" }, set: { monthMode = $0 == "Month" })
+    }
+
+    private var compactBody: some View {
+        NavigationStack(path: $path) {
+            VStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(monthMode ? "Calendar" : "Today")
+                        .font(.system(size: 28, weight: .bold)).foregroundStyle(TDC.text)
+                    Spacer()
+                    TDSeg(options: ["Day", "Month"], label: { $0 },
+                          selection: monthSeg, activeColor: TDC.plan)
+                        .frame(width: 150)
+                }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
+                if monthMode {
+                    PlanCalendarView(openForm: openForm)
+                } else {
+                    PlanTodayView(openForm: openForm)
+                    TDGroup("Organise") {
+                        NavigationLink(value: PlanSub.matrix) {
+                            TDDrillRow(icon: "square.grid.2x2", color: TDC.plan, title: "Matrix",
+                                       detail: "\(store.items.filter { $0.status == "open" }.count) open",
+                                       top: false)
+                        }
+                        NavigationLink(value: PlanSub.inbox) {
+                            TDDrillRow(icon: "tray.fill", color: TDC.plan, title: "To Sort",
+                                       detail: "\(store.inbox.count)")
+                        }
+                        NavigationLink(value: PlanSub.projects) {
+                            TDDrillRow(icon: "folder.fill", color: TDC.plan, title: "Projects",
+                                       detail: "\(store.projects.count)")
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.bottom, 104)
+                }
             }
+            .navigationDestination(for: PlanSub.self) { s in
+                dest(s).navigationTitle(s.rawValue)
+            }
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .onAppear { consumeLink() }
-        .onChange(of: navBus.links[.plan] ?? "") { consumeLink() }
+    }
+
+    @ViewBuilder private func dest(_ s: PlanSub) -> some View {
+        switch s {
+        case .today:    PlanTodayView(openForm: openForm)
+        case .matrix:   PlanMatrixView(openForm: openForm)
+        case .inbox:    PlanInboxView(openForm: openForm)
+        case .calendar: PlanCalendarView(openForm: openForm)
+        case .projects: PlanProjectsView(openForm: openForm)
+        }
     }
 
     private func openForm(_ req: ItemFormRequest) { form = req }
 
     private func consumeLink() {
         guard let link = navBus.consume(.plan), let s = PlanSub(rawValue: link) else { return }
-        sub = s
+        if sizeClass == .compact {
+            switch s {
+            case .today:    path = []; monthMode = false
+            case .calendar: path = []; monthMode = true
+            default:        monthMode = false; path = [s]
+            }
+        } else {
+            sub = s
+        }
     }
 }

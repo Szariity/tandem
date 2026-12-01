@@ -356,6 +356,69 @@ struct MonthSelector: View {
     }
 }
 
+// MARK: - Grouped list (compact drill-down — plain iOS-style sections)
+
+/// Plain section container: micro-label header + subtle rounded fill, no glass.
+struct TDGroup<Content: View>: View {
+    let title: String
+    let content: Content
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            MicroLabel(text: title).padding(.leading, 4)
+            VStack(spacing: 0) { content() }
+                .background(TDC.surfaceFill.opacity(0.45),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+}
+
+/// Row inside a TDGroup — draws the hairline above it unless `top` is false (first row).
+struct TDGroupRow<Content: View>: View {
+    var top = true
+    let content: Content
+    init(top: Bool = true, @ViewBuilder content: () -> Content) {
+        self.top = top
+        self.content = content()
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            if top { TDC.hairline.frame(height: 1).padding(.leading, 12) }
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 11)
+                .contentShape(Rectangle())
+        }
+    }
+}
+
+/// Drill row: icon badge, title, right-aligned live detail, chevron — wraps TDGroupRow.
+struct TDDrillRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    var detail: String = ""
+    var top = true
+    var body: some View {
+        TDGroupRow(top: top) {
+            HStack(spacing: 10) {
+                TDIconBadge(systemName: icon, color: color, size: 28)
+                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(TDC.text)
+                Spacer()
+                if !detail.isEmpty {
+                    Text(detail).font(.system(size: 13)).foregroundStyle(TDC.text2)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(TDC.text3)
+            }
+        }
+    }
+}
+
 // MARK: - Toast
 
 @Observable

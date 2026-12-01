@@ -7,11 +7,32 @@ enum TrainSub: String, CaseIterable {
 
 struct TrainRootView: View {
     @Environment(TrainStore.self) private var store
+    @Environment(MeasureStore.self) private var measure
     @Environment(NavBus.self) private var navBus
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var sub: TrainSub = .today
     @State private var showPlayer = false
+    @State private var path: [TrainSub] = []
 
     var body: some View {
+        Group {
+            if sizeClass == .regular { regularBody } else { compactBody }
+        }
+        .fullScreenCover(isPresented: $showPlayer) { TrainPlayerView() }
+        .onAppear {
+            consumeLink()
+            if store.wantsPlayer { store.wantsPlayer = false; showPlayer = store.session != nil }
+        }
+        .onChange(of: store.wantsPlayer) {
+            if store.wantsPlayer { store.wantsPlayer = false; showPlayer = store.session != nil }
+        }
+        .onChange(of: navBus.links[.train] ?? "") { consumeLink() }
+        .onChange(of: navBus.popTick) { if sizeClass == .compact { path = [] } }
+    }
+
+    // MARK: iPad — unchanged chip sub-nav + return pill
+
+    private var regularBody: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -25,13 +46,7 @@ struct TrainRootView: View {
                     }
                     .padding(.horizontal, 20).padding(.vertical, 10)
                 }
-                switch sub {
-                case .today:    TrainTodayView(startPlayer: { showPlayer = true })
-                case .library:  TrainLibraryView()
-                case .program:  TrainProgramView()
-                case .body:     TrainBodyView()
-                case .history:  TrainHistoryView()
-                }
+                dest(sub)
             }
             if store.session != nil && !showPlayer {
                 Button { showPlayer = true } label: {
@@ -42,17 +57,54 @@ struct TrainRootView: View {
                 .buttonStyle(.plain).padding(.bottom, 100)
             }
         }
-        .fullScreenCover(isPresented: $showPlayer) { TrainPlayerView() }
-        .onAppear {
-            consumeLink()
-            if store.wantsPlayer { store.wantsPlayer = false; showPlayer = store.session != nil }
+    }
+
+    // MARK: phone — Today root + drill rows (workout return lives in the shell's now-bar)
+
+    private var compactBody: some View {
+        NavigationStack(path: $path) {
+            VStack(spacing: 0) {
+                TrainTodayView(startPlayer: { showPlayer = true })
+                TDGroup("Your training") {
+                    NavigationLink(value: TrainSub.library) {
+                        TDDrillRow(icon: "square.stack.3d.up.fill", color: TDC.train, title: "Library",
+                                   detail: "\(store.ladders.count) ladders", top: false)
+                    }
+                    NavigationLink(value: TrainSub.program) {
+                        TDDrillRow(icon: "calendar", color: TDC.train, title: "Program",
+                                   detail: store.programDays.isEmpty ? "—" : "\(store.programDays.count) days/wk")
+                    }
+                    NavigationLink(value: TrainSub.body) {
+                        TDDrillRow(icon: "figure.stand", color: TDC.train, title: "Body",
+                                   detail: measure.latest(.weight).map { String(format: "%.1f kg", $0.value) } ?? "—")
+                    }
+                    NavigationLink(value: TrainSub.history) {
+                        TDDrillRow(icon: "clock.arrow.circlepath", color: TDC.train, title: "History",
+                                   detail: "\(store.recent().count) sessions")
+                    }
+                }
+                .padding(.horizontal, 14).padding(.bottom, 104)
+            }
+            .navigationDestination(for: TrainSub.self) { s in
+                dest(s).navigationTitle(s.rawValue)
+            }
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .onChange(of: navBus.links[.train] ?? "") { consumeLink() }
+    }
+
+    @ViewBuilder private func dest(_ s: TrainSub) -> some View {
+        switch s {
+        case .today:    TrainTodayView(startPlayer: { showPlayer = true })
+        case .library:  TrainLibraryView()
+        case .program:  TrainProgramView()
+        case .body:     TrainBodyView()
+        case .history:  TrainHistoryView()
+        }
     }
 
     private func consumeLink() {
         guard let link = navBus.consume(.train), let s = TrainSub(rawValue: link) else { return }
-        sub = s
+        if sizeClass == .compact { path = s == .today ? [] : [s] } else { sub = s }
     }
 }
 

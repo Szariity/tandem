@@ -15,17 +15,30 @@ struct FormRequest: Identifiable {
     var date: TLocalDate? = nil       // capture prefill
 }
 
-/// Money module root: sub-nav + the active sub-view + floating −/+ pill.
+/// Money module root: iPad keeps chip sub-nav + −/+ pill; phone drills down from
+/// the overview root (income keeps a one-tap path via the summary card's "+ Income").
 struct MoneyRootView: View {
     @Environment(MoneyStore.self) private var store
     @Binding var form: FormRequest?
     @State private var sub: MoneySub = .overview
+    @State private var path: [MoneySub] = []
     @Environment(NavBus.self) private var navBus
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        Group {
+            if sizeClass == .regular { regularBody } else { compactBody }
+        }
+        .onAppear { consumeLink() }
+        .onChange(of: navBus.links[.money] ?? "") { consumeLink() }
+        .onChange(of: navBus.popTick) { if sizeClass == .compact { path = [] } }
+    }
+
+    // MARK: iPad — unchanged
+
+    private var regularBody: some View {
         @Bindable var store = store
-        ZStack(alignment: .bottom) {
+        return ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 // module sub-nav (mockup .subnav — same on iPad for now)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -40,24 +53,8 @@ struct MoneyRootView: View {
                     .padding(.horizontal, 20).padding(.vertical, 10)
                 }
 
-                Group {
-                    switch sub {
-                    case .overview:
-                        MoneyOverviewView(goToTransactions: { day in
-                            store.dayFilter = day
-                            sub = .transactions
-                        })
-                    case .transactions:
-                        MoneyTransactionsView(onEdit: { t in
-                            form = FormRequest(type: t.type, editing: t)
-                        })
-                    case .budgets:
-                        MoneyBudgetsView()
-                    case .insights:  MoneyInsightsView()
-                    case .accounts:  MoneyAccountsView()
-                    case .more:      MoneyMoreView()
-                    }
-                }
+                dest(sub)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
 
             // floating −/+ quick-add pill
@@ -76,15 +73,54 @@ struct MoneyRootView: View {
             }
             .buttonStyle(.plain)
             .tdGlass(Capsule(), interactive: true)
-            .padding(.bottom, sizeClass == .compact ? 96 : 24)
+            .padding(.bottom, 24)
         }
-        .onAppear { consumeLink() }
-        .onChange(of: navBus.links[.money] ?? "") { consumeLink() }
+    }
+
+    // MARK: phone — overview root + drill rows (rows live inside MoneyOverviewView)
+
+    private var compactBody: some View {
+        NavigationStack(path: $path) {
+            MoneyOverviewView(
+                onDrill: { path.append($0) },
+                onIncome: { form = FormRequest(type: .income) },
+                goToTransactions: { day in
+                    store.dayFilter = day
+                    path.append(.transactions)
+                })
+            .navigationDestination(for: MoneySub.self) { s in
+                dest(s).navigationTitle(s == .more ? "Recurring" : s.rawValue)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    @ViewBuilder private func dest(_ s: MoneySub) -> some View {
+        switch s {
+        case .overview:
+            MoneyOverviewView(goToTransactions: { day in
+                store.dayFilter = day
+                if sizeClass == .compact { path = [.transactions] } else { sub = .transactions }
+            })
+        case .transactions:
+            MoneyTransactionsView(onEdit: { t in
+                form = FormRequest(type: t.type, editing: t)
+            })
+        case .budgets:
+            MoneyBudgetsView()
+        case .insights:  MoneyInsightsView()
+        case .accounts:  MoneyAccountsView()
+        case .more:      MoneyMoreView()
+        }
     }
 
     private func consumeLink() {
         guard let link = navBus.consume(.money), let s = MoneySub(rawValue: link) else { return }
-        sub = s
+        if sizeClass == .compact {
+            path = s == .overview ? [] : [s]
+        } else {
+            sub = s
+        }
     }
 }
 

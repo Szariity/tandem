@@ -5,6 +5,8 @@ import TandemCore
 @Observable
 final class NavBus {
     var links: [TDModule: String] = [:]
+    /// Bumps when the active tab is re-tapped — compact module roots pop to root.
+    var popTick = 0
     func go(_ m: TDModule, _ sub: String) { links[m] = sub }
     func consume(_ m: TDModule) -> String? { links.removeValue(forKey: m) }
 }
@@ -53,7 +55,7 @@ struct RootView: View {
             .animation(.spring(duration: 0.3), value: toast.message != nil)
         }
         .overlay(alignment: .topTrailing) {
-            if focus.running && !focus.showTimer {
+            if sizeClass == .regular && focus.running && !focus.showTimer {
                 FocusMiniPill().padding(.trailing, 16).padding(.top, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -145,16 +147,19 @@ struct RootView: View {
             moduleContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            HStack(spacing: 0) {
-                tabButton(.home)
-                tabButton(.plan)
-                Color.clear.frame(width: 58, height: 1)
-                tabButton(.money)
-                tabButton(.train)
+            VStack(spacing: 8) {
+                nowBar
+                HStack(spacing: 0) {
+                    tabButton(.home)
+                    tabButton(.plan)
+                    Color.clear.frame(width: 58, height: 1)
+                    tabButton(.money)
+                    tabButton(.train)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 62)
+                .tdGlass(Capsule())
             }
-            .padding(.horizontal, 8)
-            .frame(height: 62)
-            .tdGlass(Capsule())
             .padding(.horizontal, 12)
             .padding(.bottom, 20)
 
@@ -165,8 +170,57 @@ struct RootView: View {
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
+    /// One "now playing" bar above the tab bar — running workout and/or focus session.
+    @ViewBuilder private var nowBar: some View {
+        VStack(spacing: 6) {
+            if let s = train.session {
+                Button { TDHaptics.tick(); module = .train; train.wantsPlayer = true } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "dumbbell.fill").font(.system(size: 12, weight: .bold))
+                        Text(s.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("ex \(min(s.idx + 1, s.exercises.count)) of \(s.exercises.count)")
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.text2)
+                        Image(systemName: "chevron.up").font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(TDC.text3)
+                    }
+                    .foregroundStyle(TDC.text)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .tdGlass(Capsule(), tint: TDC.train.opacity(0.4), interactive: true)
+                }
+                .buttonStyle(.tdPressable)
+            }
+            if focus.running && !focus.showTimer {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let isBreak = focus.currentSegment?.kind != .focus
+                    let rem = focus.remaining(at: ctx.date)
+                    Button { focus.showTimer = true } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: focus.paused ? "pause.fill" : isBreak ? "cup.and.saucer.fill" : "timer")
+                                .font(.system(size: 12, weight: .bold))
+                            Text(isBreak ? "Break" : "Focus").font(.system(size: 13, weight: .bold))
+                            Spacer(minLength: 4)
+                            Text(String(format: "%02d:%02d", rem / 60, rem % 60))
+                                .font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit()
+                            Image(systemName: "chevron.up").font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(TDC.text3)
+                        }
+                        .foregroundStyle(TDC.text)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .tdGlass(Capsule(), tint: (isBreak ? TDC.positive : TDC.focus).opacity(0.4),
+                                 interactive: true)
+                    }
+                    .buttonStyle(.tdPressable)
+                }
+            }
+        }
+    }
+
     private func tabButton(_ m: TDModule) -> some View {
-        Button { TDHaptics.thunk(); module = m } label: {
+        Button {
+            TDHaptics.thunk()
+            if module == m { navBus.popTick += 1 } else { module = m }
+        } label: {
             VStack(spacing: 3) {
                 Image(systemName: m.icon).font(.system(size: 18))
                 Text(m.label).font(.system(size: 10, weight: .semibold))

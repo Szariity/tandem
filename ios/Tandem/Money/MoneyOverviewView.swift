@@ -3,6 +3,10 @@ import TandemCore
 
 struct MoneyOverviewView: View {
     @Environment(MoneyStore.self) private var store
+    /// Phone drill-down: push a MoneySub destination (nil on iPad → rows hidden).
+    var onDrill: ((MoneySub) -> Void)? = nil
+    /// Phone parity for the removed "+ Income" pill — summary card button.
+    var onIncome: (() -> Void)? = nil
     var goToTransactions: (Int?) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -20,7 +24,8 @@ struct MoneyOverviewView: View {
                     }
                 } else {
                     VStack(spacing: 12) {
-                        summaryCard; statsCard; budgetCard; dailyCalendar; topCategoriesCard; upcomingCard
+                        summaryCard; upcomingCard; drillSection; dailyCalendar
+                        statsCard; budgetCard; topCategoriesCard
                     }
                 }
             }
@@ -30,6 +35,39 @@ struct MoneyOverviewView: View {
         .scrollIndicators(.hidden)
     }
 
+    // MARK: drill rows (compact only — replaces the Money chip strip)
+
+    @ViewBuilder private var drillSection: some View {
+        if let onDrill {
+            let txnCount = store.transactions.filter { $0.date.yearMonth == store.month }.count
+            TDGroup("Money") {
+                Button { onDrill(.transactions) } label: {
+                    TDDrillRow(icon: "list.bullet", color: TDC.money, title: "Transactions",
+                               detail: "\(txnCount)", top: false)
+                }
+                .buttonStyle(.plain)
+                Button { onDrill(.budgets) } label: {
+                    TDDrillRow(icon: "chart.bar.fill", color: TDC.money, title: "Budgets",
+                               detail: "\(store.budgetLines.count) set")
+                }
+                .buttonStyle(.plain)
+                Button { onDrill(.insights) } label: {
+                    TDDrillRow(icon: "lightbulb.fill", color: TDC.money, title: "Insights")
+                }
+                .buttonStyle(.plain)
+                Button { onDrill(.accounts) } label: {
+                    TDDrillRow(icon: "creditcard.fill", color: TDC.money, title: "Accounts",
+                               detail: "\(store.accounts.count)")
+                }
+                .buttonStyle(.plain)
+                Button { onDrill(.more) } label: {
+                    TDDrillRow(icon: "repeat", color: TDC.money, title: "Recurring & categories")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     // MARK: summary card
 
     private var summaryCard: some View {
@@ -37,6 +75,12 @@ struct MoneyOverviewView: View {
             HStack {
                 MicroLabel(text: "Spent in \(store.month.label)")
                 Spacer()
+                if let onIncome, sizeClass == .compact {
+                    Button("+ Income", action: onIncome)
+                        .font(.system(size: 12, weight: .bold)).foregroundStyle(TDC.positive)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(TDC.positive.opacity(0.15)).clipShape(Capsule())
+                }
                 if let p = store.pace {
                     Text(p == .under ? "Under pace" : p == .onTrack ? "On track" : "Over pace")
                         .font(.system(size: 12, weight: .bold))

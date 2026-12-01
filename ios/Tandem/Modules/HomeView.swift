@@ -32,7 +32,10 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header(today)
-                    glanceStrip(today)
+                    // glance chips live on iPad only — on the phone their data moved
+                    // into the hero ("min focused"), to-do header ("N left · overdue")
+                    // and the money card ("spent today").
+                    if sizeClass == .regular { glanceStrip(today) }
                     hero(today: today, now: now)
                     let vis = visibleCards
                     if sizeClass == .regular {
@@ -480,6 +483,13 @@ struct HomeView: View {
                 }
             }
             if total > 0 { TDBar(progress: Double(spentB) / Double(total), height: 9) }
+            if sizeClass == .compact {
+                let spentToday = money.transactions
+                    .filter { $0.date == TLocalDate.today() && $0.type == .expense }
+                    .reduce(Int64(0)) { $0 + $1.amountMinor }
+                Text(spentToday > 0 ? "\(TDMoney.zarCompactWhole(spentToday)) spent today" : "no spend today")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(TDC.money)
+            }
             HStack(alignment: .top, spacing: 10) {
                 stat(TDMoney.zar(money.summary.spent), "spent", TDC.text)
                 stat(TDMoney.zar(max(0, total - spentB)), "left", TDC.positive)
