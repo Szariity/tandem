@@ -319,7 +319,7 @@ struct CalendarGrid: View {
             VStack(spacing: 0) {
                 HStack(spacing: 2) {
                     Text("\(day)").font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(future ? TDC.text3.opacity(0.5) : TDC.text2)
+                        .foregroundStyle(future ? TDC.text3 : TDC.text2)
                     if hasIncome {
                         Image(systemName: "arrow.up").font(.system(size: 6, weight: .black))
                             .foregroundStyle(TDC.positive)
@@ -333,6 +333,6 @@ struct CalendarGrid: View {
             }
         }
         .frame(maxWidth: .infinity).frame(height: cellH)
-        .opacity(future ? 0.45 : 1)
+        .opacity(future ? 0.7 : 1)
     }
 }

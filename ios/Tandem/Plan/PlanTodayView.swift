@@ -8,6 +8,8 @@ struct PlanTodayView: View {
     @Environment(PlanStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     var openForm: (ItemFormRequest) -> Void
+    /// Optional section at the end of the day scroll (phone: ORGANISE group).
+    var organiseFooter: AnyView? = nil
     @State private var selected = TLocalDate.today()
 
     // bottom sheet: committed state + live height while dragging
@@ -42,7 +44,8 @@ struct PlanTodayView: View {
                     VStack(spacing: 0) {
                         weekStrip
                         dueStrip
-                        PlanTimeline(date: selected, openForm: openForm, bottomInset: minH + bottomPad + 24)
+                        PlanTimeline(date: selected, openForm: openForm, bottomInset: minH + bottomPad + 24,
+                                     footer: organiseFooter)
                     }
                     traySheet(maxH: maxH)
                         .padding(.horizontal, 10).padding(.bottom, bottomPad)

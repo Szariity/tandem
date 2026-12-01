@@ -71,6 +71,26 @@ struct PlanRootView: View {
         Binding(get: { monthMode ? "Month" : "Day" }, set: { monthMode = $0 == "Month" })
     }
 
+    /// ORGANISE lives at the end of each page's own scroll — scroll past the
+    /// day / month content to reach it (same pattern as Train / Money).
+    private var organiseFooter: AnyView {
+        AnyView(TDGroup("Organise") {
+            NavigationLink(value: PlanSub.matrix) {
+                TDDrillRow(icon: "square.grid.2x2", color: TDC.plan, title: "Matrix",
+                           detail: "\(store.items.filter { $0.status == "open" }.count) open",
+                           top: false)
+            }
+            NavigationLink(value: PlanSub.inbox) {
+                TDDrillRow(icon: "tray.fill", color: TDC.plan, title: "To Sort",
+                           detail: "\(store.inbox.count)")
+            }
+            NavigationLink(value: PlanSub.projects) {
+                TDDrillRow(icon: "folder.fill", color: TDC.plan, title: "Projects",
+                           detail: "\(store.projects.count)")
+            }
+        })
+    }
+
     private var compactBody: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
@@ -84,27 +104,10 @@ struct PlanRootView: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
                 if monthMode {
-                    PlanCalendarView(openForm: openForm)
+                    PlanCalendarView(openForm: openForm, footer: organiseFooter)
                 } else {
-                    PlanTodayView(openForm: openForm)
+                    PlanTodayView(openForm: openForm, organiseFooter: organiseFooter)
                 }
-                // pinned at the bottom of the page in both Day and Month modes
-                TDGroup("Organise") {
-                    NavigationLink(value: PlanSub.matrix) {
-                        TDDrillRow(icon: "square.grid.2x2", color: TDC.plan, title: "Matrix",
-                                   detail: "\(store.items.filter { $0.status == "open" }.count) open",
-                                   top: false)
-                    }
-                    NavigationLink(value: PlanSub.inbox) {
-                        TDDrillRow(icon: "tray.fill", color: TDC.plan, title: "To Sort",
-                                   detail: "\(store.inbox.count)")
-                    }
-                    NavigationLink(value: PlanSub.projects) {
-                        TDDrillRow(icon: "folder.fill", color: TDC.plan, title: "Projects",
-                                   detail: "\(store.projects.count)")
-                    }
-                }
-                .padding(.horizontal, 14).padding(.bottom, 104)
             }
             .navigationDestination(for: PlanSub.self) { s in
                 dest(s).navigationTitle(s.rawValue)

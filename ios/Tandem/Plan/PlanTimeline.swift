@@ -59,6 +59,8 @@ struct PlanTimeline: View {
     var openForm: (ItemFormRequest) -> Void
     var hourH: CGFloat = 58
     var bottomInset: CGFloat = 24
+    /// Optional section rendered at the end of the scroll (phone: ORGANISE group).
+    var footer: AnyView? = nil
     @State private var targeted = false
     private var gutter: CGFloat { sizeClass == .compact ? 44 : 58 }
 
@@ -134,6 +136,7 @@ struct PlanTimeline: View {
                 } isTargeted: { targeted = $0 }
                 .padding(.top, 12).padding(.bottom, bottomInset)
                 .padding(.horizontal, 14)
+                if let footer { footer.padding(.horizontal, 14).padding(.bottom, bottomInset) }
             }
             .scrollIndicators(.hidden)
             .onAppear { proxy.scrollTo(anchorHour(slots), anchor: .top) }

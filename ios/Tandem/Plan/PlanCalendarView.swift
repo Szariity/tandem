@@ -7,6 +7,8 @@ struct PlanCalendarView: View {
     @Environment(PlanStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     var openForm: (ItemFormRequest) -> Void
+    /// Optional section at the end of the agenda scroll (phone: ORGANISE group).
+    var footer: AnyView? = nil
     @State private var selected = TLocalDate.today()
     @State private var mode: Mode = .month
     /// month grid's share of the body height — finger-driven like the Today tray
@@ -216,6 +218,7 @@ struct PlanCalendarView: View {
                             .frame(maxWidth: .infinity).padding(.top, 24)
                     }
                 }
+                if let footer { footer.padding(.top, 14) }
             }
             .padding(.horizontal, 20).padding(.bottom, bottomPad)
         }
