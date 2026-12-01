@@ -184,6 +184,7 @@ struct TrainTodayView: View {
                 Text("Nothing scheduled — or grab a tile below.").font(.system(size: 13)).foregroundStyle(TDC.text2)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .tdCard()
     }
 
@@ -217,6 +218,7 @@ struct TrainTodayView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .tdCard()
     }
 

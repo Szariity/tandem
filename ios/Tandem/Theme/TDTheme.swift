@@ -139,7 +139,7 @@ enum TDModule: String, CaseIterable, Identifiable {
     var gradient: (Color, Color) {
         switch self {
         case .home: return (Color(hex: 0x18A5FF), Color(hex: 0x8B2FE8))
-        case .plan: return (Color(hex: 0x6FA0F2), Color(hex: 0x2F6BE0))
+        case .plan: return (Color(hex: 0xFF8FA8), Color(hex: 0xD63A5E))
         case .focus: return (Color(hex: 0xAB8DFF), Color(hex: 0x7A56F0))
         case .money: return (Color(hex: 0x2DD4A7), Color(hex: 0x1A9E8A))
         case .train: return (Color(hex: 0xFF9D6E), Color(hex: 0xF06A35))
@@ -151,7 +151,7 @@ enum TDModule: String, CaseIterable, Identifiable {
     var glow: (Color, Color) {
         switch self {
         case .home: return (TDC.brand2, TDC.brand1)
-        case .plan: return (TDC.plan, TDC.info)
+        case .plan: return (TDC.plan, Color(hex: 0xB83A5A))
         case .focus: return (TDC.focus, Color(hex: 0x5F4BC9))
         case .money: return (TDC.money, Color(hex: 0x17A37C))
         case .train: return (TDC.train, Color(hex: 0xD9653A))

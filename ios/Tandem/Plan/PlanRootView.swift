@@ -86,8 +86,25 @@ struct PlanRootView: View {
                 if monthMode {
                     PlanCalendarView(openForm: openForm)
                 } else {
-                    PlanTodayView(openForm: openForm, onDrill: { path.append($0) })
+                    PlanTodayView(openForm: openForm)
                 }
+                // pinned at the bottom of the page in both Day and Month modes
+                TDGroup("Organise") {
+                    NavigationLink(value: PlanSub.matrix) {
+                        TDDrillRow(icon: "square.grid.2x2", color: TDC.plan, title: "Matrix",
+                                   detail: "\(store.items.filter { $0.status == "open" }.count) open",
+                                   top: false)
+                    }
+                    NavigationLink(value: PlanSub.inbox) {
+                        TDDrillRow(icon: "tray.fill", color: TDC.plan, title: "To Sort",
+                                   detail: "\(store.inbox.count)")
+                    }
+                    NavigationLink(value: PlanSub.projects) {
+                        TDDrillRow(icon: "folder.fill", color: TDC.plan, title: "Projects",
+                                   detail: "\(store.projects.count)")
+                    }
+                }
+                .padding(.horizontal, 14).padding(.bottom, 104)
             }
             .navigationDestination(for: PlanSub.self) { s in
                 dest(s).navigationTitle(s.rawValue)

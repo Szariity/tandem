@@ -24,8 +24,8 @@ struct MoneyOverviewView: View {
                     }
                 } else {
                     VStack(spacing: 12) {
-                        summaryCard; upcomingCard; drillSection; dailyCalendar
-                        statsCard; budgetCard; topCategoriesCard
+                        summaryCard; upcomingCard; dailyCalendar
+                        statsCard; budgetCard; topCategoriesCard; drillSection
                     }
                 }
             }

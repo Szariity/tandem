@@ -82,7 +82,8 @@ struct RootView: View {
         // active gesture, which is why hold used to "fire" only on finger release.
         .overlay(alignment: .bottom) {
             Group {
-                if showVoice {
+                // phone: the + itself expands into the voice bubble (phoneLayout)
+                if showVoice && sizeClass == .regular {
                     ZStack(alignment: .bottom) {
                         Color.black.opacity(0.32).ignoresSafeArea()
                             .onTapGesture { showVoice = false; voiceArmed = false }
@@ -146,6 +147,12 @@ struct RootView: View {
             moduleContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            if showVoice {
+                Color.black.opacity(0.32).ignoresSafeArea()
+                    .onTapGesture { showVoice = false; voiceArmed = false }
+                    .transition(.opacity)
+            }
+
             VStack(spacing: 8) {
                 nowBar
                 HStack(spacing: 0) {
@@ -162,11 +169,27 @@ struct RootView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 20)
 
-            // floats above the pill's glass — must render after it or the material covers it
-            captureButton
-                .padding(.bottom, 32)
+            // the + expands into the voice bubble — same bottom-center anchor
+            if showVoice {
+                VoiceCaptureView(context: module,
+                                 onClose: { showVoice = false; voiceArmed = false }) { p in
+                    showVoice = false
+                    voiceArmed = false
+                    openFullForm(p)
+                }
+                .tdGlass(radius: 28, tint: TDC.brand2.opacity(0.3))
+                .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+                .frame(maxWidth: 340)
+                .padding(.bottom, 24)
+                .transition(.scale(scale: 0.15, anchor: .bottom).combined(with: .opacity))
+            } else {
+                // floats above the pill's glass — must render after it or the material covers it
+                captureButton
+                    .padding(.bottom, 32)
+            }
         }
         .ignoresSafeArea(.container, edges: .bottom)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: showVoice)
     }
 
     /// One "now playing" bar above the tab bar — running workout and/or focus session.
