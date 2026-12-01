@@ -6,17 +6,21 @@ import TandemCore
 struct TDAmbient: View {
     let module: TDModule
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let (g1, g2) = module.glow
         let dark = scheme == .dark
+        // compact screens read darker — bump the colour field a touch so glass
+        // has something to refract and the bg doesn't read pure black
+        let boost = sizeClass == .compact ? 1.25 : 1.0
         ZStack {
             TDC.bg
-            RadialGradient(colors: [g1.opacity(dark ? 0.46 : 0.26), .clear],
+            RadialGradient(colors: [g1.opacity(min(0.6, (dark ? 0.46 : 0.26) * boost)), .clear],
                            center: .topTrailing, startRadius: 10, endRadius: 640)
-            RadialGradient(colors: [g2.opacity(dark ? 0.34 : 0.20), .clear],
+            RadialGradient(colors: [g2.opacity(min(0.5, (dark ? 0.34 : 0.20) * boost)), .clear],
                            center: UnitPoint(x: -0.05, y: 0.42), startRadius: 10, endRadius: 540)
-            RadialGradient(colors: [g1.opacity(dark ? 0.26 : 0.16), .clear],
+            RadialGradient(colors: [g1.opacity(min(0.45, (dark ? 0.26 : 0.16) * boost)), .clear],
                            center: UnitPoint(x: 0.75, y: 1.08), startRadius: 10, endRadius: 580)
         }
         .ignoresSafeArea()
@@ -370,8 +374,9 @@ struct TDGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             MicroLabel(text: title).padding(.leading, 4)
             VStack(spacing: 0) { content }
-                .background(TDC.surfaceFill.opacity(0.45),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(TDC.surface2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(TDC.hairline, lineWidth: 1))
         }
     }
 }

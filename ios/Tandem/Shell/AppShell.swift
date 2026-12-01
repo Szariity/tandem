@@ -92,15 +92,14 @@ struct RootView: View {
                             voiceArmed = false
                             openFullForm(p)
                         }
-                        .background(TDC.bg.opacity(0.98))
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        // glass bubble in brand tint — reads as "the + grew into this"
+                        .tdGlass(radius: 28, tint: TDC.brand2.opacity(0.3))
                         .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
-                        // floating card: margins all around, capped width on iPad
                         .padding(.horizontal, sizeClass == .regular ? 0 : 16)
-                        .padding(.bottom, sizeClass == .regular ? 40 : 26)
-                        .frame(maxWidth: 480)
-                        .transition(.scale(scale: 0.7, anchor: .bottom)
-                            .combined(with: .move(edge: .bottom))
+                        // phone: sits just above the +, which stays visible below as the mic
+                        .padding(.bottom, sizeClass == .regular ? 40 : 112)
+                        .frame(maxWidth: sizeClass == .regular ? 480 : 340)
+                        .transition(.scale(scale: 0.15, anchor: .bottom)
                             .combined(with: .opacity))
                     }
                 }
@@ -239,7 +238,9 @@ struct RootView: View {
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 54, height: 54)
                 .shadow(color: TDC.brand2.opacity(0.55), radius: 12, y: 4)
-            Image(systemName: "plus").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+            Image(systemName: showVoice ? "mic.fill" : "plus")
+                .font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                .contentTransition(.symbolEffect(.replace))
         }
         .offset(y: -14)
         .scaleEffect(pressing ? 0.9 : 1)

@@ -8,6 +8,8 @@ struct PlanTodayView: View {
     @Environment(PlanStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     var openForm: (ItemFormRequest) -> Void
+    /// Phone drill-down: push a PlanSub destination (nil on iPad → section hidden).
+    var onDrill: ((PlanSub) -> Void)? = nil
     @State private var selected = TLocalDate.today()
 
     // bottom sheet: committed state + live height while dragging
@@ -148,6 +150,27 @@ struct PlanTodayView: View {
                 }
                 if overdue.isEmpty && dayTasks.isEmpty && store.inbox.isEmpty {
                     Text("All clear.").font(.system(size: 14)).foregroundStyle(TDC.text2).padding(.top, 8)
+                }
+                if let onDrill {
+                    TDGroup("Organise") {
+                        Button { onDrill(.matrix) } label: {
+                            TDDrillRow(icon: "square.grid.2x2", color: TDC.plan, title: "Matrix",
+                                       detail: "\(store.items.filter { $0.status == "open" }.count) open",
+                                       top: false)
+                        }
+                        .buttonStyle(.plain)
+                        Button { onDrill(.inbox) } label: {
+                            TDDrillRow(icon: "tray.fill", color: TDC.plan, title: "To Sort",
+                                       detail: "\(store.inbox.count)")
+                        }
+                        .buttonStyle(.plain)
+                        Button { onDrill(.projects) } label: {
+                            TDDrillRow(icon: "folder.fill", color: TDC.plan, title: "Projects",
+                                       detail: "\(store.projects.count)")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 10)
                 }
             }
             .padding(.horizontal, 14).padding(.bottom, 16)

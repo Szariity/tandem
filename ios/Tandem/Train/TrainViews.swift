@@ -63,28 +63,7 @@ struct TrainRootView: View {
 
     private var compactBody: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
-                TrainTodayView(startPlayer: { showPlayer = true })
-                TDGroup("Your training") {
-                    NavigationLink(value: TrainSub.library) {
-                        TDDrillRow(icon: "square.stack.3d.up.fill", color: TDC.train, title: "Library",
-                                   detail: "\(store.ladders.count) ladders", top: false)
-                    }
-                    NavigationLink(value: TrainSub.program) {
-                        TDDrillRow(icon: "calendar", color: TDC.train, title: "Program",
-                                   detail: store.programDays.isEmpty ? "—" : "\(store.programDays.count) days/wk")
-                    }
-                    NavigationLink(value: TrainSub.body) {
-                        TDDrillRow(icon: "figure.stand", color: TDC.train, title: "Body",
-                                   detail: measure.latest(.weight).map { String(format: "%.1f kg", $0.value) } ?? "—")
-                    }
-                    NavigationLink(value: TrainSub.history) {
-                        TDDrillRow(icon: "clock.arrow.circlepath", color: TDC.train, title: "History",
-                                   detail: "\(store.recent().count) sessions")
-                    }
-                }
-                .padding(.horizontal, 14).padding(.bottom, 104)
-            }
+            TrainTodayView(startPlayer: { showPlayer = true }, onDrill: { path.append($0) })
             .navigationDestination(for: TrainSub.self) { s in
                 dest(s).navigationTitle(s.rawValue)
             }
@@ -114,6 +93,8 @@ struct TrainTodayView: View {
     @Environment(TrainStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     var startPlayer: () -> Void
+    /// Phone drill-down: push a TrainSub destination (nil on iPad → section hidden).
+    var onDrill: ((TrainSub) -> Void)? = nil
     @State private var tilePreview: TileReq? = nil
 
     struct TileReq: Identifiable { let id = UUID(); let name: String; let area: TDArea?; let minutes: Int }
@@ -135,6 +116,29 @@ struct TrainTodayView: View {
                 todayCard(today)
                 tilesGrid
                 recentCard
+                if let onDrill {
+                    TDGroup("Your training") {
+                        Button { onDrill(.library) } label: {
+                            TDDrillRow(icon: "square.stack.3d.up.fill", color: TDC.train, title: "Library",
+                                       detail: "\(store.ladders.count) ladders", top: false)
+                        }
+                        .buttonStyle(.plain)
+                        Button { onDrill(.program) } label: {
+                            TDDrillRow(icon: "calendar", color: TDC.train, title: "Program",
+                                       detail: store.programDays.isEmpty ? "—" : "\(store.programDays.count) days/wk")
+                        }
+                        .buttonStyle(.plain)
+                        Button { onDrill(.body) } label: {
+                            TDDrillRow(icon: "figure.stand", color: TDC.train, title: "Body")
+                        }
+                        .buttonStyle(.plain)
+                        Button { onDrill(.history) } label: {
+                            TDDrillRow(icon: "clock.arrow.circlepath", color: TDC.train, title: "History",
+                                       detail: "\(store.recent().count) sessions")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
             .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 150)
         }

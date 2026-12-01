@@ -67,7 +67,7 @@ enum TDC {
     // brand + modules
     static let brand1 = Color(hex: 0x18A5FF)
     static let brand2 = Color(hex: 0x8B2FE8)
-    static let plan = Color.td(light: 0x2F6BE0, dark: 0x5B8DEF)
+    static let plan = Color.td(light: 0xD63A5E, dark: 0xFF6E8E)
     static let focus = Color.td(light: 0x7A56F0, dark: 0x9B7BFF)
     static let money = Color.td(light: 0x0FA47F, dark: 0x2DD4A7)
     static let train = Color.td(light: 0xF06A35, dark: 0xFF8A5B)
