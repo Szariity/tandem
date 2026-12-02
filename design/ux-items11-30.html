@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tandem — items 11–30, before / after</title>
+<style>
+  :root{
+    --bg:#0B0E14; --surface:rgba(255,255,255,.055); --surface2:rgba(255,255,255,.09);
+    --hairline:rgba(255,255,255,.10); --hairlineTop:rgba(255,255,255,.16);
+    --text:#F3F5F9; --text2:#A7B0C0; --text3:#8791A4;
+    --brand1:#18A5FF; --brand2:#8B2FE8;
+    --plan:#FF6E8E; --focus:#9B7BFF; --money:#2DD4A7; --train:#FF8A5B;
+    --q1:#FF6B6B; --pos:#2DD4A7; --warn:#F5B544;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#07090D;color:var(--text);font:15px/1.5 -apple-system,"Segoe UI",Inter,sans-serif;padding:28px 20px 60px}
+  h1{font-size:24px;font-weight:700;margin-bottom:4px}
+  .sub{color:var(--text2);font-size:14px;max-width:720px;margin-bottom:24px}
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+  nav button{background:var(--surface);border:1px solid var(--hairline);color:var(--text2);
+    padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer}
+  nav button.on{color:var(--text);border-color:var(--brand1);background:rgba(24,165,255,.14)}
+  nav button.skip{opacity:.45}
+  .item{display:none}
+  .item.on{display:block}
+  .head{margin-bottom:14px}
+  .head h2{font-size:19px;font-weight:700}
+  .head p{color:var(--text2);font-size:13.5px;margin-top:4px;max-width:760px}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+    padding:3px 8px;border-radius:6px;margin-left:8px;vertical-align:2px}
+  .tag.phone{background:rgba(24,165,255,.15);color:#7FC4FF}
+  .tag.ipad{background:rgba(139,47,232,.18);color:#C39BFF}
+  .frames{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .col{display:flex;flex-direction:column;gap:8px}
+  .cap{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text3)}
+  .cap.after{color:var(--pos)}
+  .phone{width:308px;height:620px;background:var(--bg);border:1px solid var(--hairlineTop);
+    border-radius:38px;padding:14px 12px;overflow:hidden;position:relative}
+  .ipad{width:640px;height:470px;background:var(--bg);border:1px solid var(--hairlineTop);
+    border-radius:26px;padding:14px;overflow:hidden;position:relative}
+  .glow{position:absolute;inset:0;pointer-events:none}
+  .g-home{background:radial-gradient(420px 300px at 85% -5%,rgba(139,47,232,.30),transparent 70%),radial-gradient(360px 300px at -5% 40%,rgba(24,165,255,.22),transparent 70%)}
+  .g-money{background:radial-gradient(400px 300px at 90% -5%,rgba(45,212,167,.26),transparent 70%)}
+  .g-plan{background:radial-gradient(400px 300px at 90% -5%,rgba(255,110,142,.30),transparent 70%)}
+  .g-train{background:radial-gradient(400px 300px at 90% -5%,rgba(255,138,91,.28),transparent 70%)}
+  .card{background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+  .card.hero{background:linear-gradient(135deg,rgba(122,86,240,.28),rgba(139,47,232,.16));border:1px solid rgba(155,123,255,.30)}
+  .microlabel{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text3)}
+  .title{font-size:19px;font-weight:700;margin:4px 0 2px}
+  .big{font-size:24px;font-weight:700}
+  .meta{font-size:12.5px;color:var(--text2)}
+  .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--hairline)}
+  .row:first-child{border-top:none}
+  .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--plan);flex:none}
+  .dot.done{border-color:var(--pos);background:var(--pos)}
+  .grow{flex:1;min-width:0}
+  .overdue{color:var(--q1);font-size:11.5px;font-weight:600;text-align:right}
+  .group{background:var(--surface2);border:1px solid var(--hairline);border-radius:14px;overflow:hidden}
+  .grow2{display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid var(--hairline);font-size:13.5px}
+  .grow2:first-child{border-top:none}
+  .badge{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .chev{margin-left:auto;color:var(--text3);font-size:11px}
+  .btn{border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--brand1),var(--brand2))}
+  .tabbar{position:absolute;left:12px;right:12px;bottom:12px;height:52px;border-radius:999px;background:var(--surface2);border:1px solid var(--hairlineTop);display:flex;align-items:center;justify-content:space-around}
+  .tabbar span{font-size:9px;color:var(--text2);text-align:center}
+  .fab{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--brand1),var(--brand2));display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;margin-top:-22px;box-shadow:0 6px 16px rgba(139,47,232,.4)}
+  .sidebar{position:absolute;left:10px;top:10px;bottom:10px;width:150px;border-radius:18px;background:var(--surface2);border:1px solid var(--hairlineTop);display:flex;flex-direction:column;padding:14px 10px;gap:6px}
+  .si{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;font-size:13px;color:var(--text2)}
+  .si.on{background:linear-gradient(135deg,var(--brand1),var(--brand2));color:#fff;font-weight:700}
+  .anno{position:absolute;background:rgba(255,110,142,.16);border:1px dashed var(--plan);color:var(--plan);font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap}
+  .note{font-size:12.5px;color:var(--text2);max-width:760px;margin-top:14px;line-height:1.6}
+  .note b{color:var(--text)}
+  .skel{background:linear-gradient(90deg,var(--surface) 25%,var(--surface2) 50%,var(--surface) 75%);background-size:200% 100%;animation:sh 1.4s infinite;border-radius:8px}
+  @keyframes sh{to{background-position:-200% 0}}
+  .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:76px;background:var(--surface2);border:1px solid var(--hairlineTop);border-radius:12px;padding:9px 16px;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:10.5px;color:var(--text3);text-align:center}
+  .cal .c{padding:5px 0;border-radius:6px;color:var(--text2)}
+  .cal .c.dim{color:var(--text3);opacity:.45}
+  .cal .c.sel{background:rgba(45,212,167,.18);color:var(--money);font-weight:700}
+  .cal .h{font-size:9px;color:var(--text3);padding-bottom:2px}
+  .menu{position:absolute;background:var(--surface2);border:1px solid var(--hairlineTop);border-radius:14px;padding:6px;min-width:150px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .menu div{padding:8px 12px;font-size:13px;border-radius:9px}
+  .menu div.red{color:var(--q1)}
+  .timeline{position:relative;height:280px;border-left:1px solid var(--hairline);margin-left:34px}
+  .tl-line{position:absolute;left:-37px;top:40%;font-size:10px;color:var(--plan);background:var(--bg);padding:1px 5px;border-radius:5px;white-space:nowrap}
+  .tl-block{position:absolute;left:6px;right:6px;border-radius:8px;padding:6px 10px;font-size:11.5px}
+  .pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:340px;background:var(--surface2);border:1px solid var(--hairlineTop);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .swipe{position:relative;overflow:hidden}
+  .swipe .behind{position:absolute;inset:0;background:var(--pos);display:flex;align-items:center;justify-content:flex-end;padding-right:14px;color:#fff;font-weight:700;font-size:13px}
+</style>
+</head>
+<body>
+<h1>Tandem — items 11–30, before / after</h1>
+<p class="sub">"Before" = the app as it is now (with the top-10 batch included). "After" = with items 11–30 applied. Tabs marked <b>parked</b> are the ones you chose to skip.</p>
+<nav id="nav"></nav>
+
+<!-- 11 PARKED -->
+<section class="item" data-n="11 · Parked">
+  <div class="head"><h2>11 · ORGANISE placement <span class="tag phone">iPhone</span> <span style="color:var(--warn);font-size:11px;font-weight:700">PARKED</span></h2>
+    <p>You chose to keep ORGANISE at the literal end of the page scroll — no change.</p></div>
+</section>
+
+<!-- 12 NOW-LINE LABEL -->
+<section class="item" data-n="12 · Now-line label">
+  <div class="head"><h2>12 · Timeline now-line label <span class="tag phone">iPhone</span></h2>
+    <p>The current-time label on Plan's timeline clips at the left edge. After: it sits fully inside the rail.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — clipped</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="card"><div class="microlabel">Tue 2</div>
+        <div class="timeline" style="height:240px">
+          <div class="tl-line" style="left:-46px">10:0…</div>
+          <div class="tl-block" style="top:60px;background:rgba(155,123,255,.2);border:1px solid rgba(155,123,255,.4)">Deep work · 10:00</div>
+        </div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — inside the rail</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="card"><div class="microlabel">Tue 2</div>
+        <div class="timeline" style="height:240px">
+          <div class="tl-line" style="left:0">10:04</div>
+          <div class="tl-line" style="left:0;top:70%;color:var(--text3)">── now ──</div>
+          <div class="tl-block" style="top:60px;background:rgba(155,123,255,.2);border:1px solid rgba(155,123,255,.4)">Deep work · 10:00</div>
+        </div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 13 PARKED -->
+<section class="item" data-n="13 · Parked">
+  <div class="head"><h2>13 · Light-mode audit <span style="color:var(--warn);font-size:11px;font-weight:700">PARKED</span></h2>
+    <p>You confirmed dark-only — no work needed.</p></div>
+</section>
+
+<!-- 14 CAL FUTURE CELLS -->
+<section class="item" data-n="14 · Calendar future days">
+  <div class="head"><h2>14 · Money calendar future-day cue <span class="tag phone">iPhone</span></h2>
+    <p>Future days are tappable-looking but dead. After: clearly muted cells — readable numbers, visibly "not yet".</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — looks tappable</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Daily spend — December</div>
+        <div class="cal" style="margin-top:10px">
+          <div class="h">M</div><div class="h">T</div><div class="h">W</div><div class="h">T</div><div class="h">F</div><div class="h">S</div><div class="h">S</div>
+          <div class="c">27</div><div class="c">28</div><div class="c">29</div><div class="c">30</div><div class="c">1</div><div class="c">2</div><div class="c sel">3</div>
+          <div class="c">4</div><div class="c">5</div><div class="c">6</div><div class="c">7</div><div class="c">8</div><div class="c">9</div><div class="c">10</div>
+          <div class="c">11</div><div class="c">12</div><div class="c">13</div><div class="c">14</div><div class="c">15</div><div class="c">16</div><div class="c">17</div>
+          <div class="c">18</div><div class="c">19</div><div class="c">20</div><div class="c">21</div><div class="c">22</div><div class="c">23</div><div class="c">24</div>
+          <div class="c">25</div><div class="c">26</div><div class="c">27</div><div class="c">28</div><div class="c">29</div><div class="c">30</div><div class="c">31</div>
+        </div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — future days muted</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Daily spend — December <span class="meta" style="float:right">past &amp; today only</span></div>
+        <div class="cal" style="margin-top:10px">
+          <div class="h">M</div><div class="h">T</div><div class="h">W</div><div class="h">T</div><div class="h">F</div><div class="h">S</div><div class="h">S</div>
+          <div class="c dim">27</div><div class="c dim">28</div><div class="c dim">29</div><div class="c dim">30</div><div class="c dim">1</div><div class="c dim">2</div><div class="c sel">3</div>
+          <div class="c">4</div><div class="c">5</div><div class="c">6</div><div class="c">7</div><div class="c">8</div><div class="c">9</div><div class="c">10</div>
+          <div class="c">11</div><div class="c">12</div><div class="c">13</div><div class="c">14</div><div class="c">15</div><div class="c">16</div><div class="c">17</div>
+          <div class="c">18</div><div class="c">19</div><div class="c">20</div><div class="c">21</div><div class="c">22</div><div class="c">23</div><div class="c">24</div>
+          <div class="c">25</div><div class="c">26</div><div class="c">27</div><div class="c">28</div><div class="c">29</div><div class="c">30</div><div class="c">31</div>
+        </div>
+        <div class="meta" style="margin-top:8px;font-size:11px">Days after today are dimmed — tap a past day to see its spend.</div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 15 IPAD COLUMNS -->
+<section class="item" data-n="15 · iPad card packing">
+  <div class="head"><h2>15 · iPad Home column packing <span class="tag ipad">iPad</span></h2>
+    <p>Two columns of unequal card heights leave ragged bottoms. After: cards balance across columns.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — ragged</div><div class="ipad"><div class="glow g-home"></div>
+      <div style="display:flex;gap:14px;padding:10px">
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <div class="card hero" style="height:130px">Now — focus timer</div>
+          <div class="card" style="height:200px">To-dos</div>
+          <div class="card" style="height:90px">Money</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <div class="card" style="height:170px">Train</div>
+          <div class="card" style="height:110px">Attention</div>
+        </div>
+      </div></div>
+    </div>
+    <div class="col"><div class="cap after">After — balanced</div><div class="ipad"><div class="glow g-home"></div>
+      <div style="display:flex;gap:14px;padding:10px">
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <div class="card hero" style="height:130px">Now — focus timer</div>
+          <div class="card" style="height:200px">To-dos</div>
+          <div class="card" style="height:90px">Money</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <div class="card" style="height:170px">Train</div>
+          <div class="card" style="height:110px">Attention</div>
+          <div class="card" style="height:80px">Plan glance</div>
+        </div>
+      </div>
+      <div class="anno" style="right:20px;bottom:16px">heights balanced per column</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16 TAB RETAP -->
+<section class="item" data-n="16 · Tab re-tap scroll">
+  <div class="head"><h2>16 · Tab re-tap scrolls to top <span class="tag phone">iPhone</span></h2>
+    <p>Re-tapping the active tab already pops to the module root — after, it also scrolls that root to the top.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — stays mid-scroll</div><div class="phone"><div class="glow g-money"></div>
+      <div class="meta" style="padding:8px 4px">…scrolled deep into Money overview…</div>
+      <div class="card" style="margin-top:8px"><div class="microlabel">BY THE NUMBERS</div><div class="meta">bottom of page</div></div>
+      <div class="tabbar"><span>Home</span><span>Plan</span><div class="fab">+</div><span style="color:var(--money)">Money</span><span>Train</span></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — jumps to top</div><div class="phone"><div class="glow g-money"></div>
+      <div class="microlabel" style="padding:8px 4px">December 2026</div>
+      <div class="card" style="margin-top:8px"><div class="big">R0.00</div><div class="meta">spent this month</div></div>
+      <div class="anno" style="left:50%;top:120px;transform:translateX(-50%)">re-tap = root + scroll top</div>
+      <div class="tabbar"><span>Home</span><span>Plan</span><div class="fab">+</div><span style="color:var(--money)">Money</span><span>Train</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 17 HAPTICS -->
+<section class="item" data-n="17 · Haptic audit">
+  <div class="head"><h2>17 · Haptic map <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>One consistent map — can't be drawn, here's the spec being applied:</p>
+  <div class="note" style="margin-top:0"><b>selection tick</b> — chip/tab picks, calendar day taps, swipe actions.<br>
+  <b>light thunk</b> — button presses, row opens, complete-circle toggles.<br>
+  <b>success notification</b> — item complete, workout set logged, focus session ended.<br>
+  <b>warning</b> — destructive confirms, capture parse failures.<br>
+  Nothing fires on scroll or hover. Doubled triggers get deduped.</div></div>
+</section>
+
+<!-- 18 PARKED -->
+<section class="item" data-n="18 · Parked">
+  <div class="head"><h2>18 · iPad keyboard shortcuts <span style="color:var(--warn);font-size:11px;font-weight:700">PARKED</span></h2>
+    <p>Skipped per your call.</p></div>
+</section>
+
+<!-- 19 RECURRING UI -->
+<section class="item" data-n="19 · Recurring manager">
+  <div class="head"><h2>19 · Recurring bills &amp; rules <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Today recurring items hide inside scheduled transactions with no way to edit the rule. After: a real manager — every rule listed with its schedule, amount and next run, editable or pausable.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — buried</div><div class="phone"><div class="glow g-money"></div>
+      <div class="big" style="font-size:20px">Recurring &amp; categories</div>
+      <div class="group" style="margin-top:10px">
+        <div class="grow2">Categories<span class="chev">›</span></div>
+        <div class="grow2">Recurring rules<span class="chev">›</span></div>
+      </div>
+      <div class="meta" style="margin-top:10px;font-size:12px">Tapping "Recurring rules" lands on… scheduled transactions you can't edit as rules.</div>
+    </div></div>
+    <div class="col"><div class="cap after">After — manager</div><div class="phone"><div class="glow g-money"></div>
+      <div class="big" style="font-size:20px">Recurring</div>
+      <div class="group" style="margin-top:10px">
+        <div class="grow2"><div class="badge" style="background:rgba(45,212,167,.15);color:var(--money)">↻</div>
+          <div class="grow"><b>Netflix</b><div class="meta" style="font-size:11px">Monthly · 1st · R199 · Checking</div></div>
+          <span class="meta">next 1 Dec</span></div>
+        <div class="grow2"><div class="badge" style="background:rgba(45,212,167,.15);color:var(--money)">↻</div>
+          <div class="grow"><b>Rent</b><div class="meta" style="font-size:11px">Monthly · 1st · R9,500 · Cheque</div></div>
+          <span class="meta">next 1 Dec</span></div>
+        <div class="grow2"><div class="badge" style="background:rgba(45,212,167,.15);color:var(--money)">↻</div>
+          <div class="grow"><b>Salary</b><div class="meta" style="font-size:11px">Monthly · 25th · +R32,000 · Cheque</div></div>
+          <span class="meta">next 25 Dec</span></div>
+      </div>
+      <div class="meta" style="margin-top:10px;font-size:12px">Tap a rule to edit amount/schedule/account, or pause it. Swipe to delete.</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 20 SKELETONS -->
+<section class="item" data-n="20 · Skeleton loading">
+  <div class="head"><h2>20 · Skeleton loading <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Today stores hydrate to blank cards. After: shimmer placeholders shaped like the content, so the layout doesn't jump.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — blank flash</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Spent</div><div class="meta" style="padding:14px 0;color:var(--text3)">…</div></div>
+      <div class="card"><div class="microlabel">Top categories</div><div class="meta" style="padding:14px 0;color:var(--text3)">…</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — shimmer</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Spent</div><div class="skel" style="height:30px;width:55%;margin-top:8px"></div></div>
+      <div class="card"><div class="microlabel">Top categories</div>
+        <div class="skel" style="height:14px;width:80%;margin-top:10px"></div>
+        <div class="skel" style="height:14px;width:65%;margin-top:8px"></div>
+        <div class="skel" style="height:14px;width:50%;margin-top:8px"></div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 21 FOCUS IDLE -->
+<section class="item" data-n="21 · Focus idle surface">
+  <div class="head"><h2>21 · Focus idle surface <span class="tag phone">iPhone</span></h2>
+    <p>The now-bar only exists while focus runs. After: Home's Now card offers a one-tap focus start when idle — Focus finally has a phone home.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — invisible</div><div class="phone"><div class="glow g-home"></div>
+      <div class="card hero"><div class="microlabel">Now</div><div class="title">Nothing running</div><div class="meta">Focus lives in a tab you don't have.</div></div>
+      <div class="tabbar"><span style="color:#7FC4FF">Home</span><span>Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — start surface</div><div class="phone"><div class="glow g-home"></div>
+      <div class="card hero"><div class="microlabel">Now</div><div class="title">Ready when you are</div>
+        <div class="meta" style="margin-top:8px">Deep work · 90 min suggested</div>
+        <div class="btn" style="display:inline-block;margin-top:10px;background:linear-gradient(135deg,var(--focus),#6D4AE0)">Start focus</div></div>
+      <div class="tabbar"><span style="color:#7FC4FF">Home</span><span>Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 22 TOAST FAILURES -->
+<section class="item" data-n="22 · Failure toasts">
+  <div class="head"><h2>22 · Failure toasts <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>99 silent <code>try?</code> sites mean failures vanish. After: the important ones surface — sync down, save failed, scan unreadable.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — silent</div><div class="phone"><div class="glow g-home"></div>
+      <div class="card"><div class="microlabel">To-do · 8 left</div><div class="meta">…you tapped complete, nothing happened, no idea why…</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — surfaced</div><div class="phone"><div class="glow g-home"></div>
+      <div class="card"><div class="microlabel">To-do · 8 left</div><div class="meta">…</div></div>
+      <div class="toast" style="border-color:rgba(255,107,107,.4);color:#FF9B9B">Couldn't save — tap to retry</div>
+    </div></div>
+  </div>
+  <div class="note">Scope: sync-push failures, item/txn save failures, receipt-scan failures. Not every <code>try?</code> — just the ones where silence = confusion.</div>
+</section>
+
+<!-- 23 IPAD POPOVER CAPTURE -->
+<section class="item" data-n="23 · iPad popover capture">
+  <div class="head"><h2>23 · iPad capture as popover <span class="tag ipad">iPad</span></h2>
+    <p>The + sheet is a bottom card on iPad too. After: a centred popover anchored to the capture button — pointer-era appropriate.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — bottom card</div><div class="ipad"><div class="glow g-home"></div>
+      <div class="sidebar"><div class="si on">⌂ Home</div><div class="si">≣ Plan</div><div class="si">$ Money</div></div>
+      <div style="position:absolute;left:0;right:0;bottom:0;height:55%;background:var(--surface2);border-top:1px solid var(--hairlineTop);border-radius:20px 20px 0 0;padding:20px">
+        <div class="microlabel">Capture</div><div class="meta" style="margin-top:10px">Type or dictate…</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — popover</div><div class="ipad"><div class="glow g-home"></div>
+      <div class="sidebar"><div class="si on">⌂ Home</div><div class="si">≣ Plan</div><div class="si">$ Money</div></div>
+      <div class="pop"><div class="microlabel">Capture</div><div class="meta" style="margin-top:10px">Type or dictate…</div>
+        <div class="btn" style="margin-top:14px">Add</div></div>
+      <div class="anno" style="right:24px;top:60%">anchored to +, dismiss on outside click</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 24 FORM CONSISTENCY -->
+<section class="item" data-n="24 · Form entry consistency">
+  <div class="head"><h2>24 · One form-entry pattern <span class="tag phone">iPhone</span></h2>
+    <p>Items open as sheets in some places, pushed pages in others. After: everything editable opens the same sheet style.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — mixed</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="group"><div class="grow2">Matrix<span class="chev">› pushed page</span></div>
+        <div class="grow2">Inbox item<span class="chev">› sheet</span></div>
+        <div class="grow2">Calendar event<span class="chev">› pushed page</span></div></div>
+      <div class="meta" style="margin-top:10px;font-size:12px">Three different "edit" feels depending on where you tapped.</div>
+    </div></div>
+    <div class="col"><div class="cap after">After — one pattern</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="group"><div class="grow2">Matrix<span class="chev">› sheet</span></div>
+        <div class="grow2">Inbox item<span class="chev">› sheet</span></div>
+        <div class="grow2">Calendar event<span class="chev">› sheet</span></div></div>
+      <div class="meta" style="margin-top:10px;font-size:12px">Every "edit" is the same bottom sheet — muscle memory transfers.</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 25 SWIPE ACTIONS -->
+<section class="item" data-n="25 · Swipe actions">
+  <div class="head"><h2>25 · Swipe actions on rows <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Lists only had long-press menus. After: standard iOS swipe — complete left, delete right.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — long-press only</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="group">
+        <div class="grow2"><div class="dot"></div><span class="grow">Call mom</span><span class="meta" style="font-size:10px">(long-press for menu)</span></div>
+        <div class="grow2"><div class="dot"></div><span class="grow">Renew licence</span></div>
+      </div>
+    </div></div>
+    <div class="col"><div class="cap after">After — swipe</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="swipe" style="border-radius:14px">
+        <div class="behind">Delete</div>
+        <div class="group" style="position:relative">
+          <div class="grow2"><div class="dot done"></div><span class="grow" style="text-decoration:line-through;color:var(--text3)">Call mom</span><span class="meta" style="color:var(--pos);font-weight:700">Done</span></div>
+        </div>
+      </div>
+      <div class="meta" style="margin-top:8px;font-size:12px">← swipe: complete · → swipe: delete · long-press still offers the full menu.</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 26 PULL TO REFRESH -->
+<section class="item" data-n="26 · Pull-to-refresh">
+  <div class="head"><h2>26 · Pull-to-refresh polish <span class="tag phone">iPhone</span></h2>
+    <p>Refresh exists but is invisible until triggered. After: branded spinner + haptic at trigger.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap after">After — branded</div><div class="phone"><div class="glow g-home"></div>
+      <div style="display:flex;justify-content:center;padding:30px 0">
+        <div style="width:26px;height:26px;border-radius:50%;border:3px solid var(--hairlineTop);border-top-color:var(--brand1);animation:spin 1s linear infinite"></div>
+      </div>
+      <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+      <div class="meta" style="text-align:center;font-size:12px">module-tinted spinner + tick haptic at trigger</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 27 IPAD HOVER -->
+<section class="item" data-n="27 · iPad hover states">
+  <div class="head"><h2>27 · Pointer hover states <span class="tag ipad">iPad</span></h2>
+    <p>Trackpad/mouse users get zero feedback until click. After: cards lift, rows tint, buttons brighten on hover.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — static</div><div class="ipad"><div class="glow g-money"></div>
+      <div style="display:flex;gap:10px;padding:14px">
+        <div class="card" style="flex:1;height:90px">Spent</div>
+        <div class="card" style="flex:1;height:90px">Budgets</div>
+      </div>
+      <div class="anno" style="left:50%;top:50%;transform:translate(-50%,-50%)">no hover feedback</div>
+    </div></div>
+    <div class="col"><div class="cap after">After — hover lift</div><div class="ipad"><div class="glow g-money"></div>
+      <div style="display:flex;gap:10px;padding:14px">
+        <div class="card" style="flex:1;height:90px;border-color:rgba(45,212,167,.4);box-shadow:0 6px 20px rgba(45,212,167,.15)">Spent ← hovered</div>
+        <div class="card" style="flex:1;height:90px">Budgets</div>
+      </div>
+      <div class="meta" style="padding:0 14px;font-size:12px">Rows tint, cards lift ~2pt, buttons brighten — pointer users finally get affordance.</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 28 CONTEXT MENUS -->
+<section class="item" data-n="28 · Context menus">
+  <div class="head"><h2>28 · Long-press context menus <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Right-click/long-press on rows currently does nothing on most lists. After: standard iOS context menu — quick actions without opening the editor.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — nothing</div><div class="phone"><div class="glow g-money"></div>
+      <div class="group">
+        <div class="grow2"><b>Spar</b><span class="meta" style="margin-left:auto">R85</span></div>
+        <div class="grow2"><b>Checkers</b><span class="meta" style="margin-left:auto">R45</span></div>
+      </div>
+    </div></div>
+    <div class="col"><div class="cap after">After — context menu</div><div class="phone"><div class="glow g-money"></div>
+      <div class="group" style="opacity:.4">
+        <div class="grow2"><b>Spar</b><span class="meta" style="margin-left:auto">R85</span></div>
+      </div>
+      <div class="menu" style="left:60px;top:90px">
+        <div>Edit</div><div>Change category</div><div>Mark as recurring…</div>
+        <div class="red">Delete</div>
+      </div>
+      <div class="anno" style="right:16px;top:200px">long-press / right-click</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 29 MARK PAID TARGET -->
+<section class="item" data-n="29 · Mark paid target">
+  <div class="head"><h2>29 · "Mark paid" touch target <span class="tag phone">iPhone</span></h2>
+    <p>The pill is ~22pt tall — under the 44pt minimum. After: proper tap area, same look.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — tiny</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Upcoming</div>
+        <div class="row"><span class="grow">Netflix · 1 Dec</span>
+          <span style="font-size:11px;font-weight:600;color:var(--money);padding:5px 10px;background:rgba(45,212,167,.15);border-radius:999px">Mark paid</span></div>
+        <div class="anno" style="right:14px;top:70px">~22pt tall</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — 44pt</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Upcoming</div>
+        <div class="row"><span class="grow">Netflix · 1 Dec</span>
+          <span style="font-size:12px;font-weight:600;color:var(--money);padding:9px 14px;background:rgba(45,212,167,.15);border-radius:999px">Mark paid</span></div>
+        <div class="anno" style="right:14px;top:70px">invisible padding → 44pt hit area</div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 30 OVERDUE LANGUAGE -->
+<section class="item" data-n="30 · Overdue language">
+  <div class="head"><h2>30 · One overdue treatment <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Overdue shows as red text here, red badge there, strikethrough nowhere. After: one rule — red text + "overdue" label, consistently.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — inconsistent</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="group">
+        <div class="grow2"><span class="grow" style="color:var(--q1)">Call mom</span><span class="meta">2d late</span></div>
+        <div class="grow2"><span class="grow">Renew licence</span><span style="background:var(--q1);color:#fff;font-size:10px;padding:2px 7px;border-radius:6px">OVERDUE</span></div>
+        <div class="grow2"><span class="grow" style="text-decoration:line-through;opacity:.5">Submit form</span></div>
+      </div>
+    </div></div>
+    <div class="col"><div class="cap after">After — one rule</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="group">
+        <div class="grow2"><span class="grow" style="color:var(--q1)">Call mom</span><span class="overdue">overdue 2d</span></div>
+        <div class="grow2"><span class="grow" style="color:var(--q1)">Renew licence</span><span class="overdue">overdue 1d</span></div>
+        <div class="grow2"><span class="grow">Submit form</span><span class="meta">due today</span></div>
+      </div>
+      <div class="meta" style="margin-top:8px;font-size:12px">Overdue = red title + "overdue Nd" label everywhere. Done items get the strikethrough, nothing else.</div>
+    </div></div>
+  </div>
+</section>
+
+<div class="note" id="foot"></div>
+<script>
+const items=[...document.querySelectorAll('.item')],nav=document.getElementById('nav');
+items.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.dataset.n;
+  if(s.dataset.n.includes('Parked'))b.classList.add('skip');
+  b.onclick=()=>{items.forEach(x=>x.classList.remove('on'));s.classList.add('on');
+    nav.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');};
+  nav.appendChild(b)});
+items[0].classList.add('on');nav.querySelector('button').classList.add('on');
+</script>
+</body>
+</html>

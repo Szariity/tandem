@@ -243,9 +243,10 @@ struct MoneyOverviewView: View {
                     Button("Mark paid") { store.markPaid(up) }
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(TDC.money)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
                         .background(TDC.money.opacity(0.15))
                         .clipShape(Capsule())
+                        .contentShape(Rectangle())
                 }
                 .padding(.vertical, 6)
             }
@@ -291,8 +292,9 @@ struct CalendarGrid: View {
                         let d = w * 7 + c - lead + 1
                         if d >= 1 && d <= dim {
                             let isFuture = month == today.yearMonth ? d > today.day : month > today.yearMonth
+                            let isPast = month == today.yearMonth ? d < today.day : month < today.yearMonth
                             Button { onTap(d) } label: {
-                                cell(day: d, max: maxDay, future: isFuture, today: month == today.yearMonth && d == today.day)
+                                cell(day: d, max: maxDay, past: isPast, today: month == today.yearMonth && d == today.day)
                             }
                             .buttonStyle(.plain)
                             .disabled(isFuture)
@@ -305,7 +307,7 @@ struct CalendarGrid: View {
         }
     }
 
-    private func cell(day: Int, max: Int64, future: Bool, today: Bool) -> some View {
+    private func cell(day: Int, max: Int64, past: Bool, today: Bool) -> some View {
         let spent = spentByDay[day] ?? 0
         let hasIncome = incomeDays.contains(day)
         // 4-step intensity vs month max
@@ -319,7 +321,7 @@ struct CalendarGrid: View {
             VStack(spacing: 0) {
                 HStack(spacing: 2) {
                     Text("\(day)").font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(future ? TDC.text3 : TDC.text2)
+                        .foregroundStyle(past ? TDC.text3 : TDC.text2)
                     if hasIncome {
                         Image(systemName: "arrow.up").font(.system(size: 6, weight: .black))
                             .foregroundStyle(TDC.positive)
@@ -333,6 +335,6 @@ struct CalendarGrid: View {
             }
         }
         .frame(maxWidth: .infinity).frame(height: cellH)
-        .opacity(future ? 0.7 : 1)
+        .opacity(past ? 0.4 : 1)
     }
 }
