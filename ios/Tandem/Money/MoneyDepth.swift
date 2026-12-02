@@ -69,17 +69,43 @@ struct MoneyMoreView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("RECURRING").font(.system(size: 10, weight: .bold)).foregroundStyle(TDC.text3)
-                    ForEach(store.upcomingSoon) { u in
-                        HStack {
-                            Text(u.name).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text)
-                                .lineLimit(1)
+                    if store.rules.isEmpty {
+                        Text("No recurring rules — say “netflix R199 monthly” in capture to add one.")
+                            .font(.system(size: 12)).foregroundStyle(TDC.text3)
+                    }
+                    ForEach(store.rules) { r in
+                        HStack(spacing: 10) {
+                            Image(systemName: "repeat").font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(r.paused ? TDC.text3 : TDC.money)
+                                .frame(width: 28, height: 28)
+                                .background((r.paused ? TDC.text3 : TDC.money).opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.name).font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(r.paused ? TDC.text3 : TDC.text).lineLimit(1)
+                                Text("\(ruleSchedule(r.rrule)) · \(TDMoney.zarCompactWhole(r.amountMinor))\(r.type == "income" ? " in" : "")")
+                                    .font(.system(size: 11)).foregroundStyle(TDC.text3).lineLimit(1)
+                            }
                             Spacer(minLength: 4)
-                            Text(u.date.shortLabel()).font(.system(size: 11)).foregroundStyle(TDC.text3)
-                            Text(TDMoney.zarCompactWhole(u.amountMinor)).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text)
-                                .lineLimit(1).fixedSize()
+                            if r.paused {
+                                Text("Paused").font(.system(size: 11, weight: .semibold)).foregroundStyle(TDC.text3)
+                            } else {
+                                Text(r.nextDue?.shortLabel() ?? "—")
+                                    .font(.system(size: 11)).foregroundStyle(TDC.text2)
+                            }
+                            Button(r.paused ? "Resume" : "Pause") {
+                                store.setRulePaused(r, !r.paused)
+                            }
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(r.paused ? TDC.money : TDC.text3)
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            Button(r.paused ? "Resume" : "Pause") { store.setRulePaused(r, !r.paused) }
+                            Button("Delete rule", role: .destructive) { store.deleteRule(r) }
                         }
                     }
-                    Text("Recurring rules auto-post on their due date; Mark paid posts early.")
+                    Text("Rules auto-post on their due date; Pause stops new occurrences, Delete removes the rule and unpaid ones. Long-press a rule for options.")
                         .font(.system(size: 11)).foregroundStyle(TDC.text3).padding(.top, 4)
                 }
                 .tdCard()
@@ -100,5 +126,34 @@ struct MoneyMoreView: View {
             }
             .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 150)
         }
+    }
+
+    /// "FREQ=MONTHLY;BYMONTHDAY=1" → "Monthly · 1st"; falls back to the raw freq.
+    private func ruleSchedule(_ rrule: String) -> String {
+        var freq = "", byday = "", bymonthday = ""
+        for part in rrule.split(separator: ";") {
+            let kv = part.split(separator: "=", maxSplits: 1)
+            guard kv.count == 2 else { continue }
+            switch kv[0] {
+            case "FREQ": freq = String(kv[1])
+            case "BYDAY": byday = String(kv[1])
+            case "BYMONTHDAY": bymonthday = String(kv[1])
+            default: break
+            }
+        }
+        let base: String
+        switch freq {
+        case "DAILY": base = "Daily"
+        case "WEEKLY": base = byday.isEmpty ? "Weekly" : "Weekly · \(byday)"
+        case "MONTHLY":
+            base = bymonthday.isEmpty ? "Monthly" : "Monthly · \(bymonthday)"
+        case "YEARLY": base = "Yearly"
+        default: base = freq.isEmpty ? "Custom" : freq.capitalized
+        }
+        if let n = rrule.split(separator: ";").first(where: { $0.hasPrefix("INTERVAL=") })
+            .flatMap({ Int($0.dropFirst(9)) }), n > 1 {
+            return "Every \(n) \(base.lowercased())"
+        }
+        return base
     }
 }

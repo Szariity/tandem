@@ -126,6 +126,55 @@ final class MoneyRepository {
         materializeRecurrences(today: .today())
     }
 
+    // MARK: recurring rules — manager list, pause/resume, delete
+
+    struct TDRecurringRule: Identifiable, Equatable {
+        let id, name, type, rrule: String
+        let amountMinor: Int64
+        let seriesStart: TLocalDate
+        let paused: Bool
+        let autopost: Bool
+        let nextDue: TLocalDate?
+    }
+
+    /// All live rules (paused included) with the next unpaid occurrence.
+    func loadRules() -> [TDRecurringRule] {
+        materializeRecurrences(today: .today())
+        return (try? db.read { d in
+            try Row.fetchAll(d, sql: """
+                SELECT r.*,
+                  (SELECT MIN(s.due_date) FROM scheduled_txn s
+                    WHERE s.rule_id = r.id AND s.deleted_at IS NULL AND s.status = 'due') AS next_due
+                FROM recurring_rule r WHERE r.deleted_at IS NULL ORDER BY r.name
+                """).compactMap { r -> TDRecurringRule? in
+                    guard let s = TLocalDate(iso: r["series_start"]) else { return nil }
+                    let iso: String? = r["next_due"]
+                    return TDRecurringRule(id: r["id"], name: r["name"], type: r["type"],
+                        amountMinor: r["amount_minor"], rrule: r["rrule"], seriesStart: s,
+                        paused: (r["paused"] as Int) != 0, autopost: (r["autopost"] as Int) != 0,
+                        nextDue: iso.flatMap { TLocalDate(iso: $0) })
+                }
+        }) ?? []
+    }
+
+    func setRulePaused(id: String, _ paused: Bool) throws {
+        try db.write { d in
+            try d.execute(sql: "UPDATE recurring_rule SET paused = ?, updated_at = ?, dirty = 1 WHERE id = ?",
+                          arguments: [paused ? 1 : 0, TandemDatabase.now(), id])
+        }
+    }
+
+    /// Soft-delete the rule and its unpaid scheduled occurrences.
+    func deleteRule(id: String) throws {
+        let now = TandemDatabase.now()
+        try db.write { d in
+            try d.execute(sql: "UPDATE recurring_rule SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?",
+                          arguments: [now, now, id])
+            try d.execute(sql: "UPDATE scheduled_txn SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE rule_id = ?",
+                          arguments: [now, now, id])
+        }
+    }
+
     func load() -> TDDemoData {
         materializeRecurrences(today: .today())
         var d = TDDemoData()

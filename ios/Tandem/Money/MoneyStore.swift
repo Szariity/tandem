@@ -12,6 +12,8 @@ final class MoneyStore {
     var budgets: [TDBudget]
     var transactions: [TDTransaction]
     var upcoming: [TDUpcoming]
+    /// Live recurring rules (paused included) for the manager list.
+    var rules: [MoneyRepository.TDRecurringRule] = []
 
     /// Selected month — global to the Money tab, persists across sub-views (FIN-5).
     var month: TYearMonth = .current()
@@ -26,6 +28,7 @@ final class MoneyStore {
         budgets = d.budgets
         transactions = d.transactions
         upcoming = d.upcoming
+        rules = repo?.loadRules() ?? []
     }
 
     func resetDemo() {
@@ -33,6 +36,7 @@ final class MoneyStore {
         let d = repo?.load() ?? TDDemo.seed()
         accounts = d.accounts; categories = d.categories; budgets = d.budgets
         transactions = d.transactions; upcoming = d.upcoming
+        rules = repo?.loadRules() ?? []
         month = .current(); dayFilter = nil
     }
 
@@ -42,6 +46,20 @@ final class MoneyStore {
         let d = repo?.load() ?? TDDemo.seed()
         accounts = d.accounts; categories = d.categories; budgets = d.budgets
         transactions = d.transactions; upcoming = d.upcoming
+        rules = repo?.loadRules() ?? []
+    }
+
+    /// Pause/resume a recurring rule; occurrences stop materializing while paused.
+    func setRulePaused(_ rule: MoneyRepository.TDRecurringRule, _ paused: Bool) {
+        try? repo?.setRulePaused(id: rule.id, paused)
+        rules = repo?.loadRules() ?? rules
+    }
+
+    /// Delete a recurring rule and its unpaid scheduled occurrences.
+    func deleteRule(_ rule: MoneyRepository.TDRecurringRule) {
+        try? repo?.deleteRule(id: rule.id)
+        rules = repo?.loadRules() ?? rules
+        upcoming = repo?.load().upcoming ?? upcoming
     }
 
     // MARK: queries (delegate to FinanceCalc)
