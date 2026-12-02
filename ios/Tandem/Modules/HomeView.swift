@@ -349,23 +349,56 @@ struct HomeView: View {
     // MARK: to-dos — overdue first (named, with the date), then today's
 
     private func todosCard(_ today: TLocalDate) -> some View {
-        let overdue = plan.tasksSorted(plan.overdue(today: today), today: today)
-        let skip = Set(overdue.map(\.id))
+        // Order: longest-overdue first, then due today, then upcoming dates.
+        let far = TLocalDate(year: 9999, month: 12, day: 31)
+        let overdue = plan.overdue(today: today)
+            .sorted { ($0.dueDate ?? $0.scheduledDate ?? today) < ($1.dueDate ?? $1.scheduledDate ?? today) }
+        let seen = Set(overdue.map(\.id))
         let todays = plan.tasksSorted(
             plan.items.filter {
-                $0.status == "open" && $0.kind == .task && !skip.contains($0.id)
+                $0.status == "open" && $0.kind == .task && !seen.contains($0.id)
                     && ($0.scheduledDate == today || $0.dueDate == today)
             }, today: today)
-        let rows = Array((overdue + todays).prefix(8))
-        let total = overdue.count + todays.count
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                MicroLabel(text: "Today's to-dos")
-                Spacer()
-                if !overdue.isEmpty {
-                    Text("\(overdue.count) overdue").font(.system(size: 12, weight: .bold)).foregroundStyle(TDC.q1)
+        let upcoming = plan.items.filter {
+            $0.status == "open" && $0.kind == .task && !seen.contains($0.id)
+                && ($0.scheduledDate != today && $0.dueDate != today)
+                && (($0.dueDate ?? $0.scheduledDate).map { $0 > today } ?? false)
+        }.sorted { ($0.dueDate ?? $0.scheduledDate ?? far) < ($1.dueDate ?? $1.scheduledDate ?? far) }
+        let all = overdue + todays + upcoming
+        let rows = Array(all.prefix(8))
+        let total = all.count
+        let header = "To-do · \(total) left" + (overdue.isEmpty ? "" : " · \(overdue.count) overdue")
+
+        if sizeClass == .compact {
+            return AnyView(TDGroup(header) {
+                if rows.isEmpty {
+                    Text("Nothing due.").font(.system(size: 14)).foregroundStyle(TDC.text2)
+                        .padding(.vertical, 8)
                 }
-                Text("\(total) left").font(.system(size: 12)).foregroundStyle(TDC.text2)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { idx, i in
+                    TDGroupRow(top: idx > 0) { todoRow(i, today: today) }
+                }
+                HStack {
+                    Button { openItem(ItemFormRequest(date: today)) } label: {
+                        Label("Add task", systemImage: "plus").font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(TDC.plan)
+                    }
+                    .buttonStyle(.tdPressable)
+                    Spacer()
+                    Button { goTo(.plan) } label: {
+                        Text(total > rows.count ? "See all \(total)" : "Open Plan")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(TDC.text2)
+                    }
+                    .buttonStyle(.tdPressable)
+                }
+                .padding(.top, 8)
+            })
+        }
+
+        return AnyView(VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                MicroLabel(text: header)
+                Spacer()
             }
             .padding(.bottom, 4)
             if rows.isEmpty {
@@ -390,7 +423,7 @@ struct HomeView: View {
             .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .tdCard()
+        .tdCard())
     }
 
     private func todoRow(_ i: TDItem, today: TLocalDate) -> some View {
