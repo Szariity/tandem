@@ -154,8 +154,8 @@ struct SettingsView: View {
 
                     settingsCard(title: "Data") {
                         Button {
-                            money.resetDemo()
-                            plan.resetDemo()
+                            money.refreshDemo()
+                            plan.refreshDemo()
                             toast.show("Demo data reloaded")
                         } label: {
                             HStack(spacing: 12) {

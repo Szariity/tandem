@@ -44,6 +44,16 @@ final class PlanRepository {
         }
     }
 
+    /// Refresh ONLY demo-namespaced rows (id LIKE 'tandem.demo.%') with dates
+    /// re-anchored to today — real items/projects are untouched.
+    func refreshDemo() throws {
+        let demo = TDPlanDemo.seed()
+        try db.write { d in
+            try d.execute(sql: "DELETE FROM item WHERE id LIKE 'tandem.demo.%'")
+            for i in demo.items { try insertItem(i, d) }
+        }
+    }
+
     // MARK: load
 
     func load() -> TDPlanDemoData {

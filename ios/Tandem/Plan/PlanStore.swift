@@ -42,6 +42,12 @@ import TandemCore
         reload()
     }
 
+    /// Refresh demo items only (tandem.demo.* ids) — real items untouched.
+    func refreshDemo() {
+        try? repo?.refreshDemo()
+        reload()
+    }
+
     // MARK: queries
 
     func project(_ id: String?) -> TDProject? { projects.first { $0.id == id } }

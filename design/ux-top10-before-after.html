@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tandem — top-10 UX fixes, before / after</title>
+<style>
+  :root{
+    --bg:#0B0E14; --surface:rgba(255,255,255,.055); --surface2:rgba(255,255,255,.09);
+    --hairline:rgba(255,255,255,.10); --hairlineTop:rgba(255,255,255,.16);
+    --text:#F3F5F9; --text2:#A7B0C0; --text3:#8791A4;
+    --brand1:#18A5FF; --brand2:#8B2FE8;
+    --plan:#FF6E8E; --focus:#9B7BFF; --money:#2DD4A7; --train:#FF8A5B;
+    --q1:#FF6B6B; --pos:#2DD4A7; --warn:#F5B544;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#07090D;color:var(--text);font:15px/1.5 -apple-system,"Segoe UI",Inter,sans-serif;padding:28px 20px 60px}
+  h1{font-size:24px;font-weight:700;margin-bottom:4px}
+  .sub{color:var(--text2);font-size:14px;max-width:720px;margin-bottom:24px}
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+  nav button{background:var(--surface);border:1px solid var(--hairline);color:var(--text2);
+    padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer}
+  nav button.on{color:var(--text);border-color:var(--brand1);background:rgba(24,165,255,.14)}
+  .item{display:none}
+  .item.on{display:block}
+  .head{margin-bottom:14px}
+  .head h2{font-size:19px;font-weight:700}
+  .head p{color:var(--text2);font-size:13.5px;margin-top:4px;max-width:760px}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+    padding:3px 8px;border-radius:6px;margin-left:8px;vertical-align:2px}
+  .tag.phone{background:rgba(24,165,255,.15);color:#7FC4FF}
+  .tag.ipad{background:rgba(139,47,232,.18);color:#C39BFF}
+  .frames{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .col{display:flex;flex-direction:column;gap:8px}
+  .cap{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text3)}
+  .cap.after{color:var(--pos)}
+
+  .phone{width:308px;height:620px;background:var(--bg);border:1px solid var(--hairlineTop);
+    border-radius:38px;padding:14px 12px;overflow:hidden;position:relative}
+  .ipad{width:640px;height:470px;background:var(--bg);border:1px solid var(--hairlineTop);
+    border-radius:26px;padding:14px;overflow:hidden;position:relative}
+
+  /* ambient glows */
+  .glow{position:absolute;inset:0;pointer-events:none}
+  .g-home{background:radial-gradient(420px 300px at 85% -5%,rgba(139,47,232,.30),transparent 70%),
+        radial-gradient(360px 300px at -5% 40%,rgba(24,165,255,.22),transparent 70%)}
+  .g-plan{background:radial-gradient(400px 300px at 90% -5%,rgba(255,110,142,.30),transparent 70%)}
+  .g-money{background:radial-gradient(400px 300px at 90% -5%,rgba(45,212,167,.26),transparent 70%)}
+
+  .card{background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+  .card.hero{background:linear-gradient(135deg,rgba(122,86,240,.28),rgba(139,47,232,.16));
+    border:1px solid rgba(155,123,255,.30)}
+  .microlabel{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text3)}
+  .title{font-size:19px;font-weight:700;margin:4px 0 2px}
+  .big{font-size:24px;font-weight:700}
+  .meta{font-size:12.5px;color:var(--text2)}
+  .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--hairline)}
+  .row:first-child{border-top:none}
+  .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--plan);flex:none}
+  .grow{flex:1;min-width:0}
+  .overdue{color:var(--q1);font-size:11.5px;font-weight:600;text-align:right}
+  .group{background:var(--surface2);border:1px solid var(--hairline);border-radius:14px;overflow:hidden}
+  .grow2{display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid var(--hairline)}
+  .grow2:first-child{border-top:none}
+  .badge{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .chev{margin-left:auto;color:var(--text3);font-size:11px}
+  .btn{border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--brand1),var(--brand2))}
+  .tabbar{position:absolute;left:12px;right:12px;bottom:12px;height:52px;border-radius:999px;
+    background:var(--surface2);border:1px solid var(--hairlineTop);display:flex;align-items:center;justify-content:space-around}
+  .tabbar span{font-size:9px;color:var(--text2);text-align:center}
+  .fab{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--brand1),var(--brand2));
+    display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;margin-top:-22px;box-shadow:0 6px 16px rgba(139,47,232,.4)}
+  .tray{background:var(--surface2);border:1px solid var(--hairlineTop);border-radius:18px;padding:10px 14px}
+  .tray .grab{width:34px;height:4px;border-radius:2px;background:var(--hairlineTop);margin:0 auto 6px}
+  .sidebar{position:absolute;left:10px;top:10px;bottom:10px;width:64px;border-radius:18px;
+    background:var(--surface2);border:1px solid var(--hairlineTop);display:flex;flex-direction:column;align-items:center;padding-top:14px;gap:10px}
+  .si{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--text2)}
+  .si.on{background:linear-gradient(135deg,var(--brand1),var(--brand2));color:#fff}
+  .coach{position:absolute;background:var(--surface2);border:1px solid var(--hairlineTop);border-radius:12px;
+    padding:8px 11px;font-size:11.5px;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .coach::after{content:"";position:absolute;width:10px;height:10px;background:inherit;border-right:1px solid var(--hairlineTop);border-bottom:1px solid var(--hairlineTop);transform:rotate(45deg)}
+  .coach.up::after{bottom:-6px;left:24px}
+  .empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px;text-align:center}
+  .eicon{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px}
+  .anno{position:absolute;background:rgba(255,110,142,.16);border:1px dashed var(--plan);color:var(--plan);
+    font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap}
+  .note{font-size:12.5px;color:var(--text2);max-width:760px;margin-top:14px;line-height:1.6}
+  .note b{color:var(--text)}
+</style>
+</head>
+<body>
+<h1>Tandem — top-10 UX items, before / after</h1>
+<p class="sub">Items 1–10 from the 100-list. Pick a number — each shows the current state vs the proposed state on the relevant device(s).</p>
+<nav id="nav"></nav>
+
+<!-- 1 PLAN LAYOUT -->
+<section class="item" data-n="1. Plan day layout [Phone]">
+  <div class="head"><h2>1 · Plan day layout contract <span class="tag phone">iPhone</span></h2>
+    <p>Today: tray + timeline + ORGANISE fight for space. After: timeline owns the screen, tray docked at the bottom, ORGANISE lives at the end of the timeline scroll.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="big" style="font-size:22px">Today</div>
+      <div class="card" style="margin-top:8px"><div class="microlabel">Tue 1</div>
+        <div style="height:170px;border:1px dashed var(--hairline);border-radius:10px;margin-top:6px;display:flex;align-items:center;justify-content:center"><span class="meta">timeline squeezed</span></div></div>
+      <div class="tray"><div class="grab"></div><b style="font-size:13px">8 tasks left today</b><div class="meta" style="color:var(--q1)">8 overdue</div></div>
+      <div class="group" style="margin-top:8px"><div class="grow2">Matrix<span class="chev">›</span></div><div class="grow2">To Sort<span class="chev">›</span></div><div class="grow2">Projects<span class="chev">›</span></div></div>
+      <div class="tabbar"><span>Home</span><span style="color:var(--plan)">Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+    <div class="col"><div class="cap after">After</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="big" style="font-size:22px">Today</div>
+      <div class="card" style="margin-top:8px"><div class="microlabel">Tue 1</div>
+        <div style="height:250px;border:1px dashed var(--hairline);border-radius:10px;margin-top:6px;display:flex;align-items:center;justify-content:center"><span class="meta">timeline — full height, scrolls to ORGANISE</span></div></div>
+      <div class="tray" style="position:absolute;left:12px;right:12px;bottom:76px"><div class="grab"></div><b style="font-size:13px">8 tasks left today</b><div class="meta" style="color:var(--q1)">8 overdue</div></div>
+      <div class="tabbar"><span>Home</span><span style="color:var(--plan)">Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 2 ONBOARDING -->
+<section class="item" data-n="2. Onboarding [Both]">
+  <div class="head"><h2>2 · First-run onboarding <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Today: app opens to empty cards and silence. After: 3-page intro — what Tandem is, hold-+ to talk, link your other device — then optional demo data so nothing is blank.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before</div><div class="phone"><div class="glow g-home"></div>
+      <div class="big">Good morning</div><div class="meta">Tuesday 1 December</div>
+      <div class="card hero" style="margin-top:10px"><div class="microlabel">Today</div><div class="title">Nothing else scheduled</div><div class="meta">The rest of your day is open.</div></div>
+      <div class="card"><div class="microlabel">Today's to-dos</div><div class="meta" style="padding:12px 0">Nothing due today.</div></div>
+      <div class="card"><div class="microlabel">Money</div><div class="meta" style="padding:12px 0">—</div></div>
+      <div class="tabbar"><span style="color:#7FC4FF">Home</span><span>Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — page 1 of 3</div><div class="phone"><div class="glow g-home"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:60px;gap:14px">
+        <div style="width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,var(--brand1),var(--brand2))"></div>
+        <div class="title" style="font-size:23px">Dump your life in.<br>Get structure back.</div>
+        <div class="meta" style="max-width:230px">Type or hold <b style="color:var(--text)">+</b> and talk — tasks, events and expenses sort themselves.</div>
+        <div class="btn" style="margin-top:8px">Continue</div>
+        <div class="meta" style="font-size:11px">● ○ ○</div>
+      </div>
+      <div class="tabbar" style="opacity:.25"><span>Home</span><span>Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — page 3</div><div class="phone"><div class="glow g-home"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:60px;gap:14px">
+        <div style="font-size:30px">📱⇄💻</div>
+        <div class="title" style="font-size:22px">Link your other device</div>
+        <div class="meta" style="max-width:230px">iPhone and iPad stay in sync. You can also skip — Settings → Sync later.</div>
+        <div class="btn">Link this device</div>
+        <div class="meta" style="font-size:12px">Skip for now</div>
+        <div style="border:1px solid var(--hairlineTop);border-radius:12px;padding:8px 14px;font-size:12.5px;color:var(--text2)">☐ Load demo data so nothing's blank</div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 3 EMPTY STATES -->
+<section class="item" data-n="3. Empty states [Both]">
+  <div class="head"><h2>3 · Designed empty states <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Today: blank cards with one grey line. After: icon + one honest line + one action.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Top categories</div><div class="meta" style="padding:14px 0">No spending yet this month</div></div>
+      <div class="card"><div class="microlabel">Upcoming</div><div class="meta" style="padding:14px 0">Nothing scheduled</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After</div><div class="phone"><div class="glow g-money"></div>
+      <div class="card"><div class="microlabel">Top categories</div>
+        <div class="empty"><div class="eicon" style="background:rgba(45,212,167,.15);color:var(--money)">▤</div>
+          <b style="font-size:14px">No spending yet</b><div class="meta" style="font-size:12px">Add an expense and it'll rank here.</div>
+          <span class="btn" style="background:none;border:1px solid var(--hairlineTop);color:var(--money)">+ Add expense</span></div></div>
+      <div class="card"><div class="microlabel">Upcoming</div>
+        <div class="empty"><div class="eicon" style="background:rgba(45,212,167,.15);color:var(--money)">↻</div>
+          <b style="font-size:14px">No bills coming</b><div class="meta" style="font-size:12px">Say "netflix R199 monthly" to track one.</div></div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 4 HOME GROUP RESTYLE -->
+<section class="item" data-n="4. Home surface language [Phone]">
+  <div class="head"><h2>4 · Home cards → grouped sections <span class="tag phone">iPhone</span></h2>
+    <p>Today: every card is the same weight of glass — five identical slabs. After: hero keeps glass; supporting info becomes plain grouped lists.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before</div><div class="phone"><div class="glow g-home"></div>
+      <div class="card hero"><div class="microlabel">Now</div><div class="title">Deep work</div><div class="meta">1h 48m left</div></div>
+      <div class="card"><div class="microlabel">To-dos · 8 left</div>
+        <div class="row"><div class="dot"></div><span class="grow">Call mom</span><span class="overdue">overdue</span></div>
+        <div class="row"><div class="dot"></div><span class="grow">Renew car licence</span><span class="overdue">overdue</span></div></div>
+      <div class="card"><div class="microlabel">Money</div><div class="meta">R0 spent today</div></div>
+      <div class="card"><div class="microlabel">Train</div><div class="meta">Rest day</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After</div><div class="phone"><div class="glow g-home"></div>
+      <div class="card hero"><div class="microlabel">Now</div><div class="title">Deep work</div><div class="meta">1h 48m left</div></div>
+      <div class="microlabel" style="margin:6px 4px 4px">To-do · 8 left</div>
+      <div class="group"><div class="grow2"><div class="dot"></div><span class="grow">Call mom</span><span class="overdue">overdue</span></div>
+        <div class="grow2"><div class="dot"></div><span class="grow">Renew car licence</span><span class="overdue">overdue</span></div>
+        <div class="grow2" style="color:var(--plan);font-weight:600;font-size:13px">+6 more<span class="chev">›</span></div></div>
+      <div class="microlabel" style="margin:10px 4px 4px">Money</div>
+      <div class="group"><div class="grow2"><span class="grow">R0 spent today</span><span class="meta">R left</span></div>
+        <div class="grow2"><span class="grow">Netflix · R199</span><span class="meta" style="color:var(--money)">Pay</span></div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 5 IPAD MAX WIDTH -->
+<section class="item" data-n="5. iPad content width [iPad]">
+  <div class="head"><h2>5 · iPad content max-width <span class="tag ipad">iPad</span></h2>
+    <p>Today: cards stretch to the screen edges in landscape. After: content caps at ~900pt and centres, like every good iPad app.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before</div><div class="ipad"><div class="glow g-money"></div><div class="sidebar"><div class="si on">⌂</div><div class="si">≣</div><div class="si">◉</div><div class="si">$</div><div class="si">⌾</div></div>
+      <div style="margin-left:84px"><div class="microlabel">December 2026</div>
+        <div style="display:flex;gap:10px;margin-top:8px"><div class="card" style="flex:1;height:120px"><div class="microlabel">Spent</div><div class="big">R0.00</div></div>
+          <div class="card" style="flex:1;height:120px"><div class="microlabel">Budgets</div><div class="big">—</div></div></div>
+        <div class="card" style="height:150px"><div class="microlabel">Daily spend — stretched the full width</div></div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After</div><div class="ipad"><div class="glow g-money"></div><div class="sidebar"><div class="si on">⌂</div><div class="si">≣</div><div class="si">◉</div><div class="si">$</div><div class="si">⌾</div></div>
+      <div style="margin:0 auto;max-width:480px"><div class="microlabel">December 2026</div>
+        <div style="display:flex;gap:10px;margin-top:8px"><div class="card" style="flex:1;height:120px"><div class="microlabel">Spent</div><div class="big">R0.00</div></div>
+          <div class="card" style="flex:1;height:120px"><div class="microlabel">Budgets</div><div class="big">—</div></div></div>
+        <div class="card" style="height:150px"><div class="microlabel">Daily spend — centred column</div></div></div>
+      <div class="anno" style="right:14px;top:50%">empty margin</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 6 COACH MARKS -->
+<section class="item" data-n="6. Gesture discoverability [Phone]">
+  <div class="head"><h2>6 · One-time coach marks <span class="tag phone">iPhone</span></h2>
+    <p>Hold-+, hold-tab, edge-swipe back, hold-to-arrange are invisible. After: one coach mark per gesture, shown once, never again.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap after">Hold + → talk</div><div class="phone"><div class="glow g-home"></div>
+      <div class="big">Good morning, Bjorn</div>
+      <div class="card hero" style="margin-top:10px"><div class="microlabel">Now</div><div class="title">Deep work</div></div>
+      <div class="coach up" style="left:90px;bottom:86px">Hold <b>+</b> to talk —<br>"lunch R45 at spur"</div>
+      <div class="tabbar"><span style="color:#7FC4FF">Home</span><span>Plan</span><div class="fab" style="outline:2px solid var(--brand2);outline-offset:3px">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+    <div class="col"><div class="cap after">Re-tap / swipe</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="coach up" style="left:70px;bottom:86px">Tap <b>Plan</b> again to<br>jump back to the top</div>
+      <div class="coach" style="right:16px;top:120px;border-radius:12px">Swipe from the edge ◂ to go back<div style="position:absolute;left:-6px;top:14px;width:10px;height:10px;background:inherit;border-left:1px solid var(--hairlineTop);border-bottom:1px solid var(--hairlineTop);transform:rotate(45deg)"></div></div>
+      <div class="tabbar"><span>Home</span><span style="color:var(--plan)">Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 7 MOTION -->
+<section class="item" data-n="7. Motion language [Both]">
+  <div class="head"><h2>7 · One motion spec <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Can't be shown in static HTML — the spec itself: everything uses <b>spring(0.38, 0.82)</b>. Tab switches cross-fade 0.3s (exists). Pushes/pop: system default. Sheet/card entrances: scale 0.9→1 + fade, 0.3s. Element exits: 0.2s fade, no big moves. The audit removes one-off durations (0.18s chips, 0.22s presses, 0.45s ambient) so nothing feels hand-tuned.</p></div>
+</section>
+
+<!-- 8 TYPE HIERARCHY -->
+<section class="item" data-n="8. Type hierarchy [Phone]">
+  <div class="head"><h2>8 · One type scale <span class="tag phone">iPhone</span></h2>
+    <p>Pin four sizes: 28 page title · 17 card title · 13–15 body/meta · 11 micro-label. The frame annotates where today's sizes drift.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap after">After — annotated</div><div class="phone"><div class="glow g-plan"></div>
+      <div class="big" style="font-size:22px">Today <span class="anno" style="position:static">28 bold</span></div>
+      <div class="card" style="margin-top:8px"><div class="microlabel">Tue 1 <span class="anno" style="position:static">11 caps</span></div>
+        <div class="title" style="font-size:17px;margin-top:6px">Deep work <span class="anno" style="position:static">17 bold</span></div>
+        <div class="meta">10:00 AM – 12:00 PM <span class="anno" style="position:static">13</span></div></div>
+      <div class="group"><div class="grow2"><b style="font-size:15px">Matrix <span class="anno" style="position:static">15</span></b><span class="chev">22 open › <span class="anno" style="position:static">13</span></span></div></div>
+      <div class="tabbar"><span>Home</span><span style="color:var(--plan)">Plan</span><div class="fab">+</div><span>Money</span><span>Train</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 9 SIDEBAR -->
+<section class="item" data-n="9. iPad sidebar polish [iPad]">
+  <div class="head"><h2>9 · Sidebar states <span class="tag ipad">iPad</span></h2>
+    <p>Today: active module shows a gradient tile; sub-items don't reflect which sub-view is open. After: the open sub-view gets a persistent state under the active module.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap">Before — active module only</div><div class="ipad"><div class="glow g-money"></div><div class="sidebar"><div class="si">⌂</div><div class="si">≣</div><div class="si on">$</div><div class="si">⌾</div><div class="si">⚙</div></div>
+      <div style="margin-left:84px"><div class="meta" style="padding:14px">Money is active — but you can't see <i>which</i> Money page you're on.</div></div>
+    </div></div>
+    <div class="col"><div class="cap after">After — expanded, sub highlighted</div><div class="ipad"><div class="glow g-money"></div>
+      <div class="sidebar" style="width:150px;align-items:stretch;padding:14px 10px;gap:6px">
+        <div class="si" style="width:100%">⌂ <span style="font-size:11px;margin-left:8px">Home</span></div>
+        <div class="si" style="width:100%">≣ <span style="font-size:11px;margin-left:8px">Plan</span></div>
+        <div class="si on" style="width:100%">$ <span style="font-size:11px;margin-left:8px">Money</span></div>
+        <div style="margin-left:44px;border-left:1px solid var(--hairlineTop);padding-left:10px">
+          <div style="font-size:11px;color:var(--text2);padding:4px 0">Overview</div>
+          <div style="font-size:11px;color:var(--money);font-weight:700;padding:4px 0">Transactions</div>
+          <div style="font-size:11px;color:var(--text2);padding:4px 0">Budgets</div>
+        </div>
+        <div class="si" style="width:100%">⌾ <span style="font-size:11px;margin-left:8px">Train</span></div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 10 PERMISSION PRIMERS -->
+<section class="item" data-n="10. Permission primers [Both]">
+  <div class="head"><h2>10 · Ask before iOS asks <span class="tag phone">iPhone</span><span class="tag ipad">iPad</span></h2>
+    <p>Today: the first hold-+ throws a raw iOS mic prompt with zero context. After: a one-line primer first — why, then the real dialog.</p></div>
+  <div class="frames">
+    <div class="col"><div class="cap after">Mic primer</div><div class="phone"><div class="glow g-home"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:70px;gap:14px">
+        <div class="eicon" style="background:linear-gradient(135deg,var(--brand1),var(--brand2));color:#fff;width:52px;height:52px;font-size:22px">🎙</div>
+        <div class="title" style="font-size:20px">Talk to Tandem</div>
+        <div class="meta" style="max-width:240px">Hold + and speak — "groceries R340" or "gym tomorrow 6am" — it lands sorted.</div>
+        <div class="btn">Allow microphone</div>
+        <div class="meta" style="font-size:12px">Not now — I'll type instead</div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<div class="note" id="footnote"></div>
+<script>
+const items=[...document.querySelectorAll('.item')],nav=document.getElementById('nav'),fn=document.getElementById('footnote');
+items.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.dataset.n;
+  b.onclick=()=>{items.forEach(x=>x.classList.remove('on'));s.classList.add('on');
+    nav.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');};
+  nav.appendChild(b)});
+items[0].classList.add('on');nav.querySelector('button').classList.add('on');
+</script>
+</body>
+</html>

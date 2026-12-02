@@ -36,6 +36,14 @@ final class MoneyStore {
         month = .current(); dayFilter = nil
     }
 
+    /// Refresh demo txn/scheduled rows only — real data untouched.
+    func refreshDemo() {
+        try? repo?.refreshDemo()
+        let d = repo?.load() ?? TDDemo.seed()
+        accounts = d.accounts; categories = d.categories; budgets = d.budgets
+        transactions = d.transactions; upcoming = d.upcoming
+    }
+
     // MARK: queries (delegate to FinanceCalc)
 
     var summary: FinanceCalc.MonthSummary { FinanceCalc.summary(of: transactions, month: month) }

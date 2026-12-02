@@ -56,6 +56,18 @@ final class MoneyRepository {
         }
     }
 
+    /// Refresh ONLY demo-namespaced txn/scheduled rows with dates re-anchored
+    /// to today — real transactions, accounts and categories are untouched.
+    func refreshDemo() throws {
+        let demo = TDDemo.seed()
+        try db.write { d in
+            try d.execute(sql: "DELETE FROM txn WHERE id LIKE 'tandem.demo.%'")
+            try d.execute(sql: "DELETE FROM scheduled_txn WHERE id LIKE 'tandem.demo.%'")
+            for t in demo.transactions { try insertTxn(t, d) }
+            for u in demo.upcoming { try insertScheduled(u, d) }
+        }
+    }
+
     // MARK: load
 
     // MARK: recurring
