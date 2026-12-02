@@ -430,7 +430,10 @@ struct HomeView: View {
         let color = PlanLayout.color(i, store: plan)
         let date = i.dueDate ?? i.scheduledDate
         let late = date.map { $0 < today } ?? false
-        let meta: String = late ? "overdue · \(date?.shortLabel() ?? "")"
+        let lateDays = date.map {
+            Calendar.current.dateComponents([.day], from: $0.toDate(), to: today.toDate()).day ?? 0
+        } ?? 0
+        let meta: String = late ? "overdue \(lateDays)d"
             : (i.scheduledDate == today && i.startTime != nil) ? TDTime.h12(i.startTime) : "today"
         return HStack(spacing: 12) {
             Button { TDHaptics.tick(); plan.complete(i) } label: {
