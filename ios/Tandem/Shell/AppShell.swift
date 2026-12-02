@@ -429,6 +429,7 @@ struct RootView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.tdPressable)
+        .hoverEffect(.highlight)
     }
 
     /// Sub-items unfold in step with the drag — height and opacity are both driven by `p`.
@@ -449,6 +450,7 @@ struct RootView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.tdPressable)
+                .hoverEffect(.highlight)
             }
         }
         .frame(width: max(0, innerW), height: CGFloat(subs.count) * rowH * p, alignment: .topLeading)

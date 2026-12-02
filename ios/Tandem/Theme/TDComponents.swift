@@ -337,19 +337,19 @@ struct MonthSelector: View {
     @Binding var month: TYearMonth
     var body: some View {
         HStack(spacing: 16) {
-            Button { month = month.previous } label: {
+            Button { TDHaptics.tick(); month = month.previous } label: {
                 Image(systemName: "chevron.left").font(.system(size: 18))
                     .foregroundStyle(TDC.text3).frame(width: 28, height: 28)
             }
             Text(month.label)
                 .font(.system(size: 19, weight: .bold))
                 .foregroundStyle(TDC.text)
-            Button { month = month.next } label: {
+            Button { TDHaptics.tick(); month = month.next } label: {
                 Image(systemName: "chevron.right").font(.system(size: 18))
                     .foregroundStyle(TDC.text3).frame(width: 28, height: 28)
             }
             if month != TYearMonth.current() {
-                Button("Today") { month = TYearMonth.current() }
+                Button("Today") { TDHaptics.tick(); month = TYearMonth.current() }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(TDC.money)
             }
