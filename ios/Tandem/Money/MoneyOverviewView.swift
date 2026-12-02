@@ -194,7 +194,7 @@ struct MoneyOverviewView: View {
                 month: store.month,
                 spentByDay: store.summary.spentByDay,
                 incomeDays: store.summary.incomeDays,
-                onTap: { day in goToTransactions(day) }
+                onTap: { day in TDHaptics.tick(); goToTransactions(day) }
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
