@@ -249,7 +249,8 @@ struct PlanTimeline: View {
         return HStack(spacing: 4) {
             Text(TDTime.h12(mins: m, period: false))
                 .font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-                .padding(.horizontal, 5).padding(.vertical, 2)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 4).padding(.vertical, 2)
                 .background(TDC.q1, in: Capsule())
                 .frame(width: gutter - 4, alignment: .trailing)
             TDC.q1.frame(height: 1.5)
