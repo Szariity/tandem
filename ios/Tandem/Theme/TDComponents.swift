@@ -461,3 +461,38 @@ struct ToastView: View {
         }
     }
 }
+
+/// Designed empty state — tinted icon tile, one honest line, optional action.
+/// Replaces bare "Nothing here" text so empty screens still feel finished.
+struct TDEmptyState: View {
+    let icon: String
+    let title: String
+    var message: String? = nil
+    var tint: Color = TDC.text3
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 46, height: 46)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(TDC.text)
+            if let message {
+                Text(message).font(.system(size: 12.5)).foregroundStyle(TDC.text2)
+                    .multilineTextAlignment(.center)
+            }
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .buttonStyle(.tdPressable)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+    }
+}

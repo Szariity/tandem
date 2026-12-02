@@ -184,7 +184,7 @@ struct TrainTodayView: View {
                 .buttonStyle(.plain)
             } else {
                 Text("Rest day").font(.system(size: 20, weight: .bold)).foregroundStyle(TDC.text)
-                Text("Nothing scheduled — or grab a tile below.").font(.system(size: 13)).foregroundStyle(TDC.text2)
+                TDEmptyState(icon: "figure.strengthtraining.traditional", title: "Rest day", message: "Nothing scheduled — or grab a tile below.", tint: TDC.train)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

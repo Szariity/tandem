@@ -208,7 +208,7 @@ struct MoneyOverviewView: View {
         return VStack(alignment: .leading, spacing: 4) {
             MicroLabel(text: "Top categories")
             if top.isEmpty {
-                Text("No spending yet this month").font(.system(size: 13)).foregroundStyle(TDC.text3).padding(.vertical, 8)
+                TDEmptyState(icon: "chart.pie", title: "No spending yet", message: "Add an expense and it will rank here.", tint: TDC.money)
             }
             ForEach(top, id: \.category.id) { cs in
                 HStack(spacing: 10) {
@@ -250,7 +250,7 @@ struct MoneyOverviewView: View {
                 .padding(.vertical, 6)
             }
             if store.upcomingSoon.isEmpty {
-                Text("Nothing scheduled").font(.system(size: 13)).foregroundStyle(TDC.text3).padding(.vertical, 8)
+                TDEmptyState(icon: "arrow.triangle.2.circlepath", title: "No bills coming", message: "Say “netflix R199 monthly” to track one.", tint: TDC.money)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
