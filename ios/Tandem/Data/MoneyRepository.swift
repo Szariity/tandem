@@ -150,7 +150,7 @@ final class MoneyRepository {
                     guard let s = TLocalDate(iso: r["series_start"]) else { return nil }
                     let iso: String? = r["next_due"]
                     return TDRecurringRule(id: r["id"], name: r["name"], type: r["type"],
-                        amountMinor: r["amount_minor"], rrule: r["rrule"], seriesStart: s,
+                        rrule: r["rrule"], amountMinor: r["amount_minor"], seriesStart: s,
                         paused: (r["paused"] as Int) != 0, autopost: (r["autopost"] as Int) != 0,
                         nextDue: iso.flatMap { TLocalDate(iso: $0) })
                 }
