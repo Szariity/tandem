@@ -102,8 +102,10 @@ struct PlanInboxView: View {
                         .lineLimit(2)
                     Spacer(minLength: 0)
                     if let d = i.dueDate ?? i.scheduledDate {
-                        Text(d < today ? "overdue" : d.shortLabel())
-                            .font(.system(size: 11)).foregroundStyle(d < today ? TDC.q1 : TDC.text3)
+                        let late = d < today
+                        let days = Calendar.current.dateComponents([.day], from: d.toDate(), to: today.toDate()).day ?? 0
+                        Text(late ? "overdue \(days)d" : d.shortLabel())
+                            .font(.system(size: 11)).foregroundStyle(late ? TDC.q1 : TDC.text3)
                     }
                     if i.important { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(TDC.warning) }
                 }

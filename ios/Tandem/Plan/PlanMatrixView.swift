@@ -123,9 +123,11 @@ struct PlanMatrixView: View {
                         Text(i.title).font(.system(size: compact ? 13 : 14, weight: .medium)).foregroundStyle(TDC.text)
                             .lineLimit(2).multilineTextAlignment(.leading)
                         if let d = i.dueDate ?? i.scheduledDate {
-                            Text(d < today ? "overdue · \(d.shortLabel())" : d == today ? "today" : d.shortLabel())
-                                .font(.system(size: compact ? 10 : 11, weight: d < today ? .semibold : .regular))
-                                .foregroundStyle(d < today ? TDC.q1 : TDC.text3)
+                            let late = d < today
+                            let days = Calendar.current.dateComponents([.day], from: d.toDate(), to: today.toDate()).day ?? 0
+                            Text(late ? "overdue \(days)d" : d == today ? "today" : d.shortLabel())
+                                .font(.system(size: compact ? 10 : 11, weight: late ? .semibold : .regular))
+                                .foregroundStyle(late ? TDC.q1 : TDC.text3)
                         }
                     }
                     Spacer(minLength: 0)
