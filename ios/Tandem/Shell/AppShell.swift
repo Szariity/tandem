@@ -7,8 +7,11 @@ final class NavBus {
     var links: [TDModule: String] = [:]
     /// Bumps when the active tab is re-tapped — compact module roots pop to root.
     var popTick = 0
+    /// Currently-open sub-view per module (raw value) — sidebar highlights it.
+    var currentSub: [TDModule: String] = [:]
     func go(_ m: TDModule, _ sub: String) { links[m] = sub }
     func consume(_ m: TDModule) -> String? { links.removeValue(forKey: m) }
+    func setSub(_ m: TDModule, _ raw: String) { currentSub[m] = raw }
 }
 
 /// Root: compact → floating tab bar; regular → floating glass sidebar (D18).
@@ -318,7 +321,7 @@ struct RootView: View {
     private let sidebarSubs: [TDModule: [String]] = [
         .plan: ["Today", "Matrix", "To Sort", "Calendar", "Projects"],
         .money: ["Overview", "Transactions", "Budgets", "Insights", "Accounts", "More"],
-        .train: ["Today", "Library", "Program", "History"],
+        .train: ["Today", "Library", "Program", "Body", "History"],
     ]
 
     private var sidebarWidth: CGFloat { dragW ?? (sidebarOpen ? fullW : railW) }
@@ -433,10 +436,12 @@ struct RootView: View {
         let rowH: CGFloat = 34
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(subs, id: \.self) { s in
+                let on = navBus.currentSub[m] == s
                 Button { navBus.go(m, s) } label: {
                     HStack(spacing: 10) {
-                        Circle().fill(m.accent.opacity(0.8)).frame(width: 5, height: 5)
-                        Text(s).font(.system(size: 14, weight: .medium)).foregroundStyle(TDC.text2).fixedSize()
+                        Circle().fill((on ? m.accent : TDC.text3).opacity(0.9)).frame(width: on ? 7 : 5, height: on ? 7 : 5)
+                        Text(s).font(.system(size: 14, weight: on ? .semibold : .medium))
+                            .foregroundStyle(on ? TDC.text : TDC.text2).fixedSize()
                         Spacer(minLength: 0)
                     }
                     .padding(.leading, 20)

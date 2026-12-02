@@ -21,12 +21,14 @@ struct TrainRootView: View {
         .fullScreenCover(isPresented: $showPlayer) { TrainPlayerView() }
         .onAppear {
             consumeLink()
+            navBus.setSub(.train, sub.rawValue)
             if store.wantsPlayer { store.wantsPlayer = false; showPlayer = store.session != nil }
         }
         .onChange(of: store.wantsPlayer) {
             if store.wantsPlayer { store.wantsPlayer = false; showPlayer = store.session != nil }
         }
         .onChange(of: navBus.links[.train] ?? "") { consumeLink() }
+        .onChange(of: sub) { navBus.setSub(.train, sub.rawValue) }
         .onChange(of: navBus.popTick) { if sizeClass == .compact { path = [] } }
     }
 

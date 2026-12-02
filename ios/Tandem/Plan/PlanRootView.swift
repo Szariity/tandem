@@ -37,8 +37,9 @@ struct PlanRootView: View {
                 store.save(item)
             }
         }
-        .onAppear { consumeLink() }
+        .onAppear { consumeLink(); navBus.setSub(.plan, sub.rawValue) }
         .onChange(of: navBus.links[.plan] ?? "") { consumeLink() }
+        .onChange(of: sub) { navBus.setSub(.plan, sub.rawValue) }
         .onChange(of: navBus.popTick) { if sizeClass == .compact { path = [] } }
     }
 

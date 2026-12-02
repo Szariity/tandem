@@ -29,8 +29,9 @@ struct MoneyRootView: View {
         Group {
             if sizeClass == .regular { regularBody } else { compactBody }
         }
-        .onAppear { consumeLink() }
+        .onAppear { consumeLink(); navBus.setSub(.money, sub.rawValue) }
         .onChange(of: navBus.links[.money] ?? "") { consumeLink() }
+        .onChange(of: sub) { navBus.setSub(.money, sub.rawValue) }
         .onChange(of: navBus.popTick) { if sizeClass == .compact { path = [] } }
     }
 
