@@ -9,6 +9,7 @@ struct MoneyOverviewView: View {
     var onIncome: (() -> Void)? = nil
     var goToTransactions: (Int?) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(SyncEngine.self) private var sync
 
     var body: some View {
         @Bindable var store = store
@@ -33,6 +34,7 @@ struct MoneyOverviewView: View {
             .padding(.bottom, 110)
         }
         .scrollIndicators(.hidden)
+        .refreshable { await sync.cycleAndWait() }
     }
 
     // MARK: drill rows (compact only — replaces the Money chip strip)

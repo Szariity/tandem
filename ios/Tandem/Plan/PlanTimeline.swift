@@ -54,6 +54,7 @@ enum PlanLayout {
 /// drop a task on it to schedule (15-minute snap).
 struct PlanTimeline: View {
     @Environment(PlanStore.self) private var store
+    @Environment(SyncEngine.self) private var sync
     @Environment(\.horizontalSizeClass) private var sizeClass
     let date: TLocalDate
     var openForm: (ItemFormRequest) -> Void
@@ -144,6 +145,7 @@ struct PlanTimeline: View {
             .onReceive(NotificationCenter.default.publisher(for: TDCalSync.didScan)) { _ in
                 store.reloadExternal()
             }
+            .refreshable { await sync.cycleAndWait() }
         }
     }
 

@@ -96,6 +96,7 @@ struct TrainRootView: View {
 
 struct TrainTodayView: View {
     @Environment(TrainStore.self) private var store
+    @Environment(SyncEngine.self) private var sync
     @Environment(\.horizontalSizeClass) private var sizeClass
     var startPlayer: () -> Void
     /// Phone drill-down: push a TrainSub destination (nil on iPad → section hidden).
@@ -147,6 +148,7 @@ struct TrainTodayView: View {
             }
             .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 150)
         }
+        .refreshable { await sync.cycleAndWait() }
         .sheet(item: $tilePreview) { p in TilePreviewSheet(name: p.name, area: p.area, minutes: p.minutes, startPlayer: startPlayer) }
     }
 
