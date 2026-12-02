@@ -39,14 +39,15 @@ struct HomeView: View {
                     hero(today: today, now: now)
                     let vis = visibleCards
                     if sizeClass == .regular {
+                        let cols = balancedColumns(vis)
                         HStack(alignment: .top, spacing: 14) {
                             VStack(spacing: 14) {
-                                ForEach(Array(vis.enumerated()).filter { $0.offset % 2 == 0 }.map(\.element), id: \.self) {
+                                ForEach(cols.0, id: \.self) {
                                     cardShell($0, today: today, now: now)
                                 }
                             }
                             VStack(spacing: 14) {
-                                ForEach(Array(vis.enumerated()).filter { $0.offset % 2 == 1 }.map(\.element), id: \.self) {
+                                ForEach(cols.1, id: \.self) {
                                     cardShell($0, today: today, now: now)
                                 }
                             }
@@ -108,6 +109,18 @@ struct HomeView: View {
     }
     private var hiddenSet: Set<String> { Set(homeHidden.split(separator: ",").map(String.init)) }
     private var visibleCards: [String] { cardIDs.filter { !hiddenSet.contains($0) } }
+
+    /// Greedy two-column split by rough card height — keeps column bottoms level
+    /// on iPad instead of strict index parity (which stacked tall cards together).
+    private func balancedColumns(_ ids: [String]) -> ([String], [String]) {
+        let est: [String: Double] = ["todos": 320, "schedule": 190, "money": 210, "train": 240, "attention": 260]
+        var a: [String] = [], b: [String] = [], ha = 0.0, hb = 0.0
+        for id in ids {
+            let h = est[id] ?? 210
+            if ha <= hb { a.append(id); ha += h } else { b.append(id); hb += h }
+        }
+        return (a, b)
+    }
 
     @ViewBuilder private func card(_ id: String, today: TLocalDate, now: Int) -> some View {
         switch id {
