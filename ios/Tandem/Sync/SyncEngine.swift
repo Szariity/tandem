@@ -94,14 +94,16 @@ final class SyncEngine {
     }
 
     /// Awaitable variant for pull-to-refresh — the spinner stays until rows land.
+    /// Returns false when the cycle failed (callers surface a toast).
     @MainActor
-    func cycleAndWait() async {
-        guard enabled, !syncing else { refreshPending(); return }
+    func cycleAndWait() async -> Bool {
+        guard enabled, !syncing else { refreshPending(); return enabled }
         syncing = true
         defer { syncing = false }
         await pushDirty()
         await pullRemote()
         refreshPending()
+        return lastError == nil
     }
 
     // MARK: pairing — "Link this device" flow (key delivered over TLS, stored in Keychain)

@@ -6,6 +6,7 @@ import TandemCore
 struct PlanCalendarView: View {
     @Environment(PlanStore.self) private var store
     @Environment(SyncEngine.self) private var sync
+    @Environment(ToastBus.self) private var toast
     @Environment(\.horizontalSizeClass) private var sizeClass
     var openForm: (ItemFormRequest) -> Void
     /// Optional section at the end of the agenda scroll (phone: ORGANISE group).
@@ -224,7 +225,10 @@ struct PlanCalendarView: View {
             .padding(.horizontal, 20).padding(.bottom, bottomPad)
         }
         .scrollIndicators(.hidden)
-        .refreshable { await sync.cycleAndWait() }
+        .refreshable {
+            let ok = await sync.cycleAndWait()
+            if sync.enabled { toast.show(ok ? "Synced" : "Sync failed — retrying") }
+        }
     }
 
     private func calRow(_ i: TDItem, on d: TLocalDate) -> some View {

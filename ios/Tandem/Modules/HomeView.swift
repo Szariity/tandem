@@ -9,6 +9,7 @@ struct HomeView: View {
     @Environment(FocusStore.self) private var focus
     @Environment(TrainStore.self) private var train
     @Environment(SyncEngine.self) private var sync
+    @Environment(ToastBus.self) private var toast
     @Environment(\.horizontalSizeClass) private var sizeClass
     var goTo: (TDModule) -> Void
     var openItem: (ItemFormRequest) -> Void
@@ -70,7 +71,10 @@ struct HomeView: View {
                 .onPreferenceChange(CardFrameKey.self) { frames = $0 }
             }
             .scrollIndicators(.hidden)
-            .refreshable { await sync.cycleAndWait() }
+            .refreshable {
+                let ok = await sync.cycleAndWait()
+                if sync.enabled { toast.show(ok ? "Synced" : "Sync failed — retrying") }
+            }
             .overlay(alignment: .bottom) {
                 if arranging {
                     Button { arranging = false } label: {
@@ -334,13 +338,10 @@ struct HomeView: View {
                 if focus.running {
                     Button { focus.showTimer = true } label: { heroButton("Focus running — open", "timer") }
                         .buttonStyle(.tdPressable)
-                } else {
-                    Button {
-                        let budget = current.map { min(120, max(15, $0.end - now)) } ?? 60
-                        focus.start(budgetMin: budget, title: current?.item.title ?? "Focus session")
-                        focus.showTimer = true
-                    } label: { heroButton("Start focus", "play.fill") }
-                    .buttonStyle(.tdPressable)
+                } else if current?.item.kind != .event, let cta = heroCTA(today: today, now: now, current: current) {
+                    // meetings get no CTA; open time surfaces the most pressing thing
+                    Button { cta.action() } label: { heroButton(cta.title, cta.icon, colors: cta.colors) }
+                        .buttonStyle(.tdPressable)
                 }
             }
             .padding(.top, 8)
@@ -350,13 +351,41 @@ struct HomeView: View {
         .tdCard(tint: TDC.focus.opacity(0.28))
     }
 
-    private func heroButton(_ title: String, _ icon: String) -> some View {
+    /// The hero's one action adapts to the moment: a live work block/task → focus;
+    /// open time → whatever needs attention first (overdue to-dos, then a bill due
+    /// soon, then focus as the default for a genuinely open day).
+    private func heroCTA(today: TLocalDate, now: Int, current: Timed?) -> (title: String, icon: String, colors: [Color], action: () -> Void)? {
+        if let c = current {
+            return ("Start focus", "play.fill", [TDModule.focus.gradient.0, TDModule.focus.gradient.1]) {
+                let budget = min(120, max(15, c.end - now))
+                focus.start(budgetMin: budget, title: c.item.title)
+                focus.showTimer = true
+            }
+        }
+        let overdue = plan.overdue(today: today)
+        if !overdue.isEmpty {
+            return ("\(overdue.count) overdue — sort", "checklist", [TDModule.plan.gradient.0, TDModule.plan.gradient.1]) {
+                showTriage = true
+            }
+        }
+        if let bill = money.upcomingSoon.first(where: { $0.date <= today.addDays(3) }) {
+            return ("\(bill.name) due — money", "creditcard", [TDModule.money.gradient.0, TDModule.money.gradient.1]) {
+                goTo(.money)
+            }
+        }
+        return ("Start focus", "play.fill", [TDModule.focus.gradient.0, TDModule.focus.gradient.1]) {
+            focus.start(budgetMin: 60, title: "Focus session")
+            focus.showTimer = true
+        }
+    }
+
+    private func heroButton(_ title: String, _ icon: String, colors: [Color]? = nil) -> some View {
         Label(title, systemImage: icon)
             .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.vertical, 11)
-            .background(LinearGradient(colors: [TDModule.focus.gradient.0, TDModule.focus.gradient.1],
+            .background(LinearGradient(colors: colors ?? [TDModule.focus.gradient.0, TDModule.focus.gradient.1],
                                        startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
-            .shadow(color: TDC.focus.opacity(0.4), radius: 10, y: 4)
+            .shadow(color: (colors?.first ?? TDC.focus).opacity(0.4), radius: 10, y: 4)
     }
 
     // MARK: to-dos — overdue first (named, with the date), then today's

@@ -56,7 +56,7 @@ enum TDC {
     // text
     static let text = Color.td(light: 0x0E1320, dark: 0xF3F5F9)
     static let text2 = Color.td(light: 0x4A5568, dark: 0xA7B0C0)
-    static let text3 = Color.td(light: 0x8A93A6, dark: 0x8791A4)
+    static let text3 = Color.td(light: 0x8A93A6, dark: 0x9AA5B8)
 
     // semantic
     static let positive = Color.td(light: 0x0FA47F, dark: 0x2DD4A7)

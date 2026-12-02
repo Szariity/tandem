@@ -139,7 +139,7 @@ struct MicroLabel: View {
         Text(text.uppercased())
             .font(.system(size: 11, weight: .semibold))
             .tracking(0.5)
-            .foregroundStyle(TDC.text3)
+            .foregroundStyle(TDC.text2)
     }
 }
 
@@ -191,7 +191,7 @@ struct TDSeg<Option: Hashable>: View {
                 Button { selection = opt } label: {
                     Text(label(opt))
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(selection == opt ? (activeColor ?? TDC.text) : TDC.text2)
+                        .foregroundStyle(selection == opt ? (activeColor ?? TDC.text) : TDC.text.opacity(0.72))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .background(selection == opt ? TDC.surface2 : .clear,

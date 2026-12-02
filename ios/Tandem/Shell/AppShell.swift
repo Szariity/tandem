@@ -484,8 +484,18 @@ struct RootView: View {
             }
     }
 
-    @ViewBuilder
+    /// Crossfade on module switch — the outgoing page fades to reveal the shell
+    /// ambient (which eases to the new module's hues), the incoming fades in over it.
+    /// Symmetric in both directions; without it only the →Home leg visibly blended.
     private var moduleContent: some View {
+        moduleSwitch
+            .id(module)
+            .transition(.opacity)
+            .animation(.easeInOut(duration: 0.35), value: module)
+    }
+
+    @ViewBuilder
+    private var moduleSwitch: some View {
         switch module {
         case .home:
             HomeView(goTo: { module = $0 },

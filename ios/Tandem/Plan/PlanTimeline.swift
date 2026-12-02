@@ -55,6 +55,7 @@ enum PlanLayout {
 struct PlanTimeline: View {
     @Environment(PlanStore.self) private var store
     @Environment(SyncEngine.self) private var sync
+    @Environment(ToastBus.self) private var toast
     @Environment(\.horizontalSizeClass) private var sizeClass
     let date: TLocalDate
     var openForm: (ItemFormRequest) -> Void
@@ -145,7 +146,10 @@ struct PlanTimeline: View {
             .onReceive(NotificationCenter.default.publisher(for: TDCalSync.didScan)) { _ in
                 store.reloadExternal()
             }
-            .refreshable { await sync.cycleAndWait() }
+            .refreshable {
+                let ok = await sync.cycleAndWait()
+                if sync.enabled { toast.show(ok ? "Synced" : "Sync failed — retrying") }
+            }
         }
     }
 

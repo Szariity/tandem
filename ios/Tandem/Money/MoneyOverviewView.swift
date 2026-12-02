@@ -10,6 +10,7 @@ struct MoneyOverviewView: View {
     var goToTransactions: (Int?) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(SyncEngine.self) private var sync
+    @Environment(ToastBus.self) private var toast
 
     var body: some View {
         @Bindable var store = store
@@ -34,7 +35,10 @@ struct MoneyOverviewView: View {
             .padding(.bottom, 110)
         }
         .scrollIndicators(.hidden)
-        .refreshable { await sync.cycleAndWait() }
+        .refreshable {
+            let ok = await sync.cycleAndWait()
+            if sync.enabled { toast.show(ok ? "Synced" : "Sync failed — retrying") }
+        }
     }
 
     // MARK: drill rows (compact only — replaces the Money chip strip)
@@ -242,7 +246,10 @@ struct MoneyOverviewView: View {
                     Text("\(up.date.shortLabel()) · \(TDMoney.zarCompactWhole(up.amountMinor))")
                         .font(.system(size: 12.5)).foregroundStyle(TDC.text2)
                         .lineLimit(1).fixedSize()
-                    Button("Mark paid") { store.markPaid(up) }
+                    Button("Mark paid") {
+                        TDHaptics.tick()
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { store.markPaid(up) }
+                    }
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(TDC.money)
                         .padding(.horizontal, 12).padding(.vertical, 9)
@@ -251,6 +258,8 @@ struct MoneyOverviewView: View {
                         .contentShape(Rectangle())
                 }
                 .padding(.vertical, 6)
+                .transition(.asymmetric(insertion: .opacity,
+                                        removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))))
             }
             if store.upcomingSoon.isEmpty {
                 TDEmptyState(icon: "arrow.triangle.2.circlepath", title: "No bills coming", message: "Say “netflix R199 monthly” to track one.", tint: TDC.money)
@@ -337,6 +346,5 @@ struct CalendarGrid: View {
             }
         }
         .frame(maxWidth: .infinity).frame(height: cellH)
-        .opacity(past ? 0.4 : 1)
     }
 }
