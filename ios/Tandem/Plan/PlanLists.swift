@@ -5,6 +5,7 @@ import TandemCore
 
 struct PlanInboxView: View {
     @Environment(PlanStore.self) private var store
+    @Environment(ToastBus.self) private var toast
     var openForm: (ItemFormRequest) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var quickAdd = ""
@@ -45,7 +46,9 @@ struct PlanInboxView: View {
                                 .tint(TDC.positive)
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) { store.delete(i) } label: { Label("Delete", systemImage: "trash") }
+                            Button(role: .destructive) {
+                                if !store.delete(i) { toast.show("Couldn't delete") }
+                            } label: { Label("Delete", systemImage: "trash") }
                             Button { store.schedule(i, date: today.addDays(1)) } label: { Label("Tomorrow", systemImage: "calendar") }
                                 .tint(TDC.plan)
                         }

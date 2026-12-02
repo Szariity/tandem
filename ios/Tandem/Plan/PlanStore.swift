@@ -144,9 +144,10 @@ import TandemCore
         save(i)
     }
 
-    func delete(_ item: TDItem) {
+    @discardableResult
+    func delete(_ item: TDItem) -> Bool {
         items.removeAll { $0.id == item.id }
-        repo?.softDelete("item", id: item.id)
+        return repo?.softDelete("item", id: item.id) ?? true
     }
 
     func schedule(_ item: TDItem, date: TLocalDate) {

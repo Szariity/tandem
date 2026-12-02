@@ -213,6 +213,8 @@ struct MoneyTransactionsView: View {
             Button(role: .destructive) {
                 if let removed = store.delete(id: t.id) {
                     toast.show("Deleted", undo: { store.restore(removed) })
+                } else {
+                    toast.show("Couldn't delete")
                 }
             } label: { Label("Delete", systemImage: "trash") }
         }

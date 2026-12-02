@@ -264,11 +264,15 @@ final class MoneyRepository {
         rememberPayee(t.payee, categoryID: t.categoryID)
     }
 
-    func softDelete(_ table: String, id: String) {
-        try? db.write { d in
-            try d.execute(sql: "UPDATE \(table) SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?",
-                          arguments: [TandemDatabase.now(), TandemDatabase.now(), id])
-        }
+    @discardableResult
+    func softDelete(_ table: String, id: String) -> Bool {
+        do {
+            try db.write { d in
+                try d.execute(sql: "UPDATE \(table) SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?",
+                              arguments: [TandemDatabase.now(), TandemDatabase.now(), id])
+            }
+            return true
+        } catch { return false }
     }
 
     func restore(_ table: String, id: String) {
